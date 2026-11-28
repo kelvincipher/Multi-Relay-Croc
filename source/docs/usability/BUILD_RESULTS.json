@@ -1,0 +1,33 @@
+{
+  "repository": "https://github.com/kelvincipher/Multi-Relay-Croc.git",
+  "base_branch": "main",
+  "base_commit": "da674cd826c1c18409fab8240e524e34cb632be1",
+  "version": "11.6.6",
+  "toolchain": "go1.27.3",
+  "build_tags": "netgo,osusergo,croc_no_tailcat",
+  "linux_amd64_runtime_tested": true,
+  "windows_amd64_cross_compile": true,
+  "windows_runtime_tested": false,
+  "new_cloud_transfer_tested": false,
+  "full_suite_excluded_tests": [
+    "TestStoreCommandUploads",
+    "TestLocalIP",
+    "TestHalfClose",
+    "TestTailcat"
+  ],
+  "baseline_failures_reproduced": true,
+  "package_results": {
+    "passed": 34,
+    "without_tests": 3
+  },
+  "binary_smoke_checks": 12,
+  "local_cli_scenarios": [
+    "normal",
+    "kill-a",
+    "kill-b"
+  ],
+  "checksums": [
+    "615bb9936f2ac483de29c7c32ccccb35389c191bb90f5e5322aac1c60b6aa406  croc",
+    "0755927d38f3e15a29acce9b36061963d946fe544d61214cedf6c718dfd6fdc7  croc.exe"
+  ]
+}

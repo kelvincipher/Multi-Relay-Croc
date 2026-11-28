@@ -23,9 +23,11 @@ import (
 const Version = 1
 const MaxConfigBytes = 1 << 20
 
-// Relay identifies an isolated relay process. Passwords are read from the
-// named environment variable, never from YAML or the canonical fingerprint.
+// Relay identifies an isolated relay process. Custom passwords come from the
+// named environment variable; the built-in pool can bind a runtime credential.
+// Neither source includes password values in YAML or the fingerprint.
 type Relay struct {
+	password    *runtimePassword
 	ID          string `yaml:"id" json:"id"`
 	Address     string `yaml:"address" json:"address"`
 	ControlPort int    `yaml:"control_port" json:"control_port"`
@@ -215,6 +217,9 @@ func (relay Relay) DataAddress() string {
 	return net.JoinHostPort(relay.Address, fmt.Sprint(relay.DataPort))
 }
 func (relay Relay) Password(fallback string) (string, error) {
+	if relay.password != nil {
+		return relay.password.value, nil
+	}
 	if relay.PasswordEnv == "" {
 		return fallback, nil
 	}

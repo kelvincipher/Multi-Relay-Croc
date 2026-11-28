@@ -1,0 +1,38 @@
+[debug] 16:57:33 service.go:431: stored-transfer cleanup: scanned=0 processed=0 busy=0 scan_errors=0 transfer_errors=0
+--- FAIL: TestStoreCommandUploads (9.37s)
+    --- FAIL: TestStoreCommandUploads/store_defaults (2.11s)
+        store_test.go:217:
+                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
+                Error:          Received unexpected error:
+                                upstream failure
+                Test:           TestStoreCommandUploads/store_defaults
+    --- FAIL: TestStoreCommandUploads/store_custom (2.95s)
+        store_test.go:217:
+                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
+                Error:          Received unexpected error:
+                                upstream failure
+                Test:           TestStoreCommandUploads/store_custom
+    --- FAIL: TestStoreCommandUploads/send_defaults (2.24s)
+        store_test.go:217:
+                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
+                Error:          Received unexpected error:
+                                upstream failure
+                Test:           TestStoreCommandUploads/send_defaults
+    --- FAIL: TestStoreCommandUploads/send_custom (2.08s)
+        store_test.go:217:
+                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
+                Error:          Received unexpected error:
+                                upstream failure
+                Test:           TestStoreCommandUploads/send_custom
+FAIL
+FAIL    github.com/schollz/croc/v11/src/cli 9.388s
+[error] 2026/11/28 16:57:33 logger.go:142: dial udp 8.8.8.8:80: connect: network is unreachable
+
+--- FAIL: TestLocalIP (0.00s)
+    utils_test.go:426:
+            Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/utils/utils_test.go:426
+            Error:          Should be true
+            Test:           TestLocalIP
+FAIL
+FAIL    github.com/schollz/croc/v11/src/utils   0.005s
+FAIL

@@ -1,0 +1,14 @@
+version: 1
+pairs:
+  - id: primary
+    relays:
+      - id: relay-a
+        address: 34.1.199.227
+        control_port: 19009
+        data_port: 19010
+        password_env: CROC_REMOTE_RELAY_PASS
+      - id: relay-b
+        address: 35.213.116.148
+        control_port: 19009
+        data_port: 19010
+        password_env: CROC_REMOTE_RELAY_PASS

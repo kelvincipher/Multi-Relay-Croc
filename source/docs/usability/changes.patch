@@ -1,0 +1,2098 @@
+diff --git a/README.md b/README.md
+index 86b40f4..caf7e1e 100644
+--- a/README.md
++++ b/README.md
+@@ -8,7 +8,7 @@ The project adds concurrent two-relay transfer, an ordered pool of backup relay
+ 
+ Each transfer attempt uses exactly two file-data relays. Files are read in 32 KiB chunks, with even-indexed chunks assigned to the first relay and odd-indexed chunks to the second. Both lanes send concurrently, and the receiver reconstructs the file regardless of arrival order. The data path reuses Croc's AES-GCM encryption and PAKE-based peer authentication. File identity is carried inside encrypted data frames, and the receiver checks the completed file against its SHA-256 hash before reporting completion. The implementation also supports multiple regular files, per-file compression, and empty files.
+ 
+-Both clients load the same local YAML configuration, which defines relay pairs in priority order. After authenticating, they exchange a configuration fingerprint and confirm the transfer identity, active pair, attempt number, and peer roles before sending file payloads. Control messages include authenticated direction and sequence information to detect replay. Configuration validation rejects reused relay identities, overlapping endpoints, and recognizable address aliases. Relay credentials can be supplied through environment variables.
++Both clients use the same ordered configuration, supplied by the embedded default or a custom YAML file. After authenticating, they exchange a configuration fingerprint and confirm the transfer identity, active pair, attempt number, and peer roles before sending file payloads. Control messages include authenticated direction and sequence information to detect replay. Configuration validation rejects reused relay identities, overlapping endpoints, and recognizable address aliases. Relay credentials can be supplied through environment variables.
+ 
+ If either relay or the control connection fails, the clients close the entire active pair and move to the next unused pair. They establish a fresh authenticated session rather than replacing only the failed lane. The receiver retains records of chunks that passed authentication and were written in full, checks those chunks again on disk, and requests only the missing or invalid ranges. Chunk assignments remain tied to file offsets, so retrying does not change their parity. Every pair in the configured pool must be disjoint from the others.
+ 
+@@ -16,20 +16,44 @@ Once Multi-Relay mode is selected, the client does not silently fall back to a s
+ 
+ ## Getting started
+ 
+-Building from source requires Go **1.27.3** or newer, as specified in [`go.mod`](source/go.mod). The local demonstration also requires Python 3. From a terminal with those dependencies installed, clone the repository and run the demonstration from the source directory:
++Download the executable for your operating system from the project maintainer. You only need **croc.exe** on Windows or **croc** on Linux. Both clients must use this Multi-Relay distribution. You do not need Go, WSL, a YAML file, environment variables, an installer or shell configuration.
++
++On Windows, open PowerShell in the download folder. The sender runs:
++
++```powershell
++.\croc.exe send "file.zip"
++```
++
++The receiver opens PowerShell in the folder where the file should be saved and runs:
++
++```powershell
++.\croc.exe
++```
++
++These commands also work in CMD (`croc.exe send "file.zip"` and `croc.exe`).
++
++On Linux, grant execution permission once, then send:
+ 
+ ```sh
+-git clone https://github.com/kelvincipher/Multi-Relay-Croc.git
+-cd Multi-Relay-Croc/source
+-go build -o croc-multirelay .
+-python3 scripts/multirelay/demo.py --binary ./croc-multirelay
++chmod +x ./croc
++./croc send file.zip
+ ```
+ 
+-The demonstration starts four relay processes, prepares matching client configurations, runs a sender and receiver, verifies their file hashes, and cleans up the processes afterward. Adding `--kill a` or `--kill b` to the Python command terminates one primary relay during transfer to exercise recovery through the backup pair. See the [demo script](source/scripts/multirelay/demo.py) for its implementation.
++The receiver runs the executable from the destination folder:
++
++```sh
++./croc
++```
++
++Enter the private **relay access password** when prompted; input is hidden. Obtain that password from the maintainer. The sender then generates a separate transfer code. Share that code privately with the receiver, who enters it at the existing receive-code prompt and accepts the transfer. The relay password and transfer code serve different purposes. The prompted password is held in memory for this operation and is not saved. Nonempty files must be larger than 32 KiB.
++
++Ordinary transfers automatically use the built-in primary pair: Relay A (`34.1.133.44`, Singapore), then Relay B (`35.213.33.213`, Tokyo), on control port `19009` and data port `19010`. Both relay services must be running and reachable. The current deployment has one pair, so a relay failure ends the transfer when that pair is exhausted. The Google Cloud IP addresses are ephemeral; if they change, the maintainer must update the embedded defaults and distribute rebuilt executables.
++
++Advanced users can still select matching custom pools with `--multirelay-config` or `CROC_MULTIRELAY_CONFIG`, or install `multirelay.yaml` in Croc's configuration directory. Custom files retain their existing environment-based credentials. Explicit custom configurations take priority over the built-in pair, and invalid selections fail closed. Existing explicit relay and mode options retain legacy operation when no custom pool is selected. `--single-relay` explicitly selects legacy Croc and ignores an installed pool; it cannot be combined with an explicit custom-pool selection.
+ 
+-For regular use, both endpoints need this extension and a matching relay configuration. Multi-Relay mode activates when a valid `multirelay.yaml` is installed in Croc's configuration directory, or when a file is selected with `CROC_MULTIRELAY_CONFIG` or `--multirelay-config`. Without a selected or installed configuration, the client retains ordinary Croc behavior. A missing explicitly selected file or an invalid configuration produces an error.
++Automatic upstream update notices are disabled by default. Installation through `croc update` / `croc upgrade` is blocked because upstream releases would replace this fork. Download updated executables from this project's maintainer. Explicit upstream version checks remain available through `croc update --check`; they do not check this fork's releases.
+ 
+-Sending retains the familiar `croc send <file>` workflow once the built executable is installed under that name. Receiving follows the upstream platform policy: Windows accepts a transfer code as an argument, while Unix defaults to an interactive prompt or `CROC_SECRET`. The [setup guide](source/SETUP_GUIDE.md) covers client commands, configuration locations, relay passwords, manual deployment, and the optional [Docker Compose configuration](source/deploy/multirelay/compose.yaml). A [sample relay pool](source/examples/multirelay/relays.yaml) is included.
++The [setup guide](source/SETUP_GUIDE.md) covers custom configurations, rebuilding, deployment and troubleshooting. Developers need Go **1.27.3** or newer, as specified in [go.mod](source/go.mod); ordinary users only need their executable. See the [manual acceptance checks](source/MANUAL_ACCEPTANCE.md) to verify a new release on Windows and Linux.
+ 
+ ## Security model
+ 
+@@ -51,7 +75,7 @@ Recovery is bounded by the configured pool and connection watchdogs. The current
+ 
+ The repository includes unit and integration tests for configuration matching, chunk routing and reconstruction, relay exposure, failover, preserved progress, integrity verification, and incompatible peers. Fault-injection tests exercise corrupted, replayed, dropped, and delayed traffic. The local CLI demonstration complements these tests by running independent relay and client processes.
+ 
+-The [testing guide](source/TESTING.md) records the reported test results, race-detector commands, regression coverage, and known baseline failures. It does not claim that the entire upstream test suite passes. The included [build record](BUILD_RESULTS.json) reports successful Linux demonstrations and a Windows cross-build. Windows execution and Docker Compose execution remain unverified, as do geographically separated deployment, long-running stress tests, and an independent security audit.
++The [testing guide](source/TESTING.md) records the original protocol checks; the usability update's [implementation record](source/USABILITY_IMPLEMENTATION.md) records its base commit, changed files and new validation. The owner previously reported successful Linux-to-Windows and Windows-to-Windows transfers with older executables. Updated Windows executables are cross-compiled and require native Windows acceptance testing; previous successes do not verify the new build. Live cloud testing requires the private relay password and running services.
+ 
+ ## Documentation and upstream
+ 
+diff --git a/source/MANUAL_ACCEPTANCE.md b/source/MANUAL_ACCEPTANCE.md
+new file mode 100644
+index 0000000..90eefb3
+--- /dev/null
++++ b/source/MANUAL_ACCEPTANCE.md
+@@ -0,0 +1,77 @@
++# Manual acceptance: new single-executable distribution
++
++Use the new executable on both peers. The maintainer must have both cloud relay processes running with the existing private server password and permit TCP 19009/19010. Use an ordinary regular file larger than 32,768 bytes. Obtain the private relay access password separately; never send it in screenshots, logs or command arguments. These steps are checks to run, not claims of completed cloud or Windows testing.
++
++## Windows sender and receiver
++
++1. Download `croc.exe` to each machine; open PowerShell in its folder. Check its SHA-256 against the supplied checksum:
++
++   ```powershell
++   Get-FileHash .\croc.exe -Algorithm SHA256
++   ```
++
++2. Sender:
++
++   ```powershell
++   .\croc.exe send "file.zip"
++   ```
++
++3. Enter the relay access password. Confirm that no password characters appear and that the terminal works normally afterward. Share the generated transfer code privately with the receiver.
++4. Receiver, from the intended destination folder containing its executable:
++
++   ```powershell
++   .\croc.exe
++   ```
++
++5. Enter the relay password, then the received transfer code at `Enter receive code:`. Accept the transfer. Confirm success at both ends and compare:
++
++   ```powershell
++   Get-FileHash .\file.zip -Algorithm SHA256
++   ```
++
++CMD may use `croc.exe send "file.zip"` and `croc.exe`. Neither command needs WSL or Go. Repeat using a Windows sender and Linux receiver, then a Linux sender and Windows receiver. Test in native CMD and PowerShell, including the hidden prompt and Ctrl-C.
++
++## Linux sender and receiver
++
++1. Download `croc`, then run once:
++
++   ```sh
++   chmod +x ./croc
++   sha256sum ./croc
++   ```
++
++2. Sender:
++
++   ```sh
++   ./croc send file.zip
++   ```
++
++3. Enter the hidden relay password and privately share the generated transfer code.
++4. Receiver, from its destination directory:
++
++   ```sh
++   ./croc
++   ```
++
++5. Enter the hidden relay password, enter the transfer code and accept. Check success and compare on both machines:
++
++   ```sh
++   sha256sum file.zip
++   ```
++
++## Failure and compatibility checks
++
++Use a clean client configuration directory or temporarily move any previously installed custom `multirelay.yaml`; existing custom files intentionally override the embedded pair. Clear any prior `CROC_MULTIRELAY_CONFIG`, `CROC_REMOTE_RELAY_PASS`, `CROC_RELAY` and `CROC_RELAY6` from the test shell if checking the completely fresh ordinary-user workflow. No environment setup is needed on a fresh machine.
++
++- Run `./croc --help`, `./croc --version`, `./croc relay --help` (Windows: `.\croc.exe ...`). None should ask for a relay password. Check help lists `--multirelay-config` and `--single-relay`.
++- Press Ctrl-C at the relay-password prompt. The command should exit and terminal echo should work. Repeat with empty input and EOF; no transfer should authenticate with an empty/default password.
++- Enter an incorrect relay password. The transfer should fail without revealing that password or connecting through the public Croc relay. The finite setup watchdog can delay the final pool-exhaustion error, especially while the other peer waits.
++- In a disposable test shell without credentials, use `./croc < /dev/null` (CMD: `croc.exe < NUL`). It should immediately explain that an interactive terminal or `CROC_REMOTE_RELAY_PASS` is required. Do not type the credential in process arguments to automate this check.
++- Supply `--multirelay-config missing.yaml`. It must return a configuration error, without asking for the built-in password or switching to public Croc.
++- Use matching custom YAML and its existing environment credentials on both clients. Verify that the built-in prompt does not appear and the custom pool transfers correctly. Use different per-relay credentials if that deployment supports them.
++- `./croc --single-relay --help` works. With matching legacy peers, explicit `--relay` continues selecting legacy mode when no custom pool is installed/selected. `--single-relay` with an explicit custom config must be rejected.
++- `./croc update` and `./croc upgrade` return a manual-update explanation and do not replace the executable. Ordinary transfers do not request upstream updates. `update --check` is an optional upstream-only information request.
++- During an authorized maintenance window, stop one cloud relay during a sufficiently large transfer. The one-pair default should end with an error and no public fallback; restart the existing relay afterward. A custom disjoint backup pool can exercise verified-chunk preservation through the local normal/kill-A/kill-B demos instead.
++- Test a 32,768-byte nonempty file: it must retain the existing minimum-size rejection. Test a larger file and an empty file separately. Do not treat a partial destination file from a failed attempt as complete.
++
++See `USABILITY_IMPLEMENTATION.md` for the exact automated checks actually performed and their limitations.
+diff --git a/source/README_MULTIRELAY.md b/source/README_MULTIRELAY.md
+index 1c55432..46ac706 100644
+--- a/source/README_MULTIRELAY.md
++++ b/source/README_MULTIRELAY.md
+@@ -6,7 +6,11 @@ Client truyền các chunk 32 KiB qua hai relay instance độc lập. Chunk có
+ 
+ Khi một lane hoặc control connection lỗi, client đóng cả cặp, đợi worker cũ kết thúc, chuyển sang cặp kế tiếp trong pool và thực hiện PAKE mới. Receiver giữ digest của những chunk đã xác thực và ghi đầy đủ, kiểm tra lại chúng trên đĩa rồi chỉ yêu cầu các range thiếu. Không dùng nhận diện vùng zero của cơ chế resume legacy cho chế độ này.
+ 
+-Chế độ tự bật khi có `multirelay.yaml` trong thư mục cấu hình Croc. Có thể chọn file bằng biến `CROC_MULTIRELAY_CONFIG` hoặc global flag `--multirelay-config`. Hai đầu phải có cùng cấu hình hiệu lực và hỗ trợ protocol. Không tìm thấy file mặc định thì Croc hoạt động như trước. File được chỉ định rõ mà thiếu hoặc sai sẽ gây lỗi. Không có đường fallback tự động sang một relay, local relay, Tailcat, P2P hoặc stored transfer.
++Gửi/nhận thông thường tự dùng cặp nhúng A `34.1.133.44` rồi B `35.213.33.213`, control `19009`, data `19010`. Chỉ cần `./croc send file.zip` hoặc `./croc` trên Linux; `.\croc.exe send "file.zip"` hoặc `.\croc.exe` trên Windows. Nhập mật khẩu relay ở prompt ẩn, rồi trao đổi mã truyền riêng. Không cần YAML hoặc biến môi trường cho người dùng thông thường. Mật khẩu đã nhập chỉ ở RAM; biến `CROC_REMOTE_RELAY_PASS` không rỗng được tái sử dụng cho automation.
++
++Flag `--multirelay-config`, biến `CROC_MULTIRELAY_CONFIG` và file `multirelay.yaml` đã cài vẫn ưu tiên hơn cặp nhúng. Cấu hình custom giữ cơ chế password environment riêng từng relay. `--single-relay` chủ động chọn legacy, bỏ qua file pool đã cài và không được kết hợp với lựa chọn pool explicit. Các flag định tuyến/mode legacy rõ ràng giữ cách dùng cũ khi không chọn pool custom. File config sai hoặc mất được chọn rõ vẫn gây lỗi, không fallback sang cặp nhúng/public. Khi Multi-Relay đã được chọn không fallback tự động sang một relay, local relay, Tailcat, P2P hoặc stored transfer.
++
++Hai relay cloud phải đang chạy. IP ephemeral có thể đổi; sửa `src/multirelay/defaults.yaml`, build lại và phân phối cho cả hai phía. Cặp nhúng chỉ có primary, không có backup cloud. Kiểm tra cập nhật upstream mặc định tắt và cài qua `croc update` bị chặn để giữ fork.
+ 
+ Đọc [SETUP_GUIDE.md](SETUP_GUIDE.md) để chạy. Demo tự tạo bốn relay process, chạy sender/receiver bằng CLI và so sánh SHA-256:
+ 
+@@ -28,6 +32,6 @@ python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill b
+ - Kiểm tra ID, endpoint, localhost/IP aliases và DNS alias giúp phát hiện cấu hình trùng. Phần mềm không chứng thực được rằng hai endpoint thực sự thuộc hai máy hay hai process cách ly. Người triển khai chịu trách nhiệm về tính độc lập đó.
+ - Tăng mức phân tách quan sát ciphertext, không tăng độ mạnh mật mã của AES-GCM. Không cung cấp anonymity hay perfect secrecy. Không bảo vệ trước chiếm quyền hai relay, endpoint bị xâm nhập, provider-wide compromise, traffic analysis hoặc DoS.
+ - Bốn process trên localhost chỉ chứng minh chức năng. Triển khai thực tế cần các instance cách ly và đặt ở vị trí địa lý phù hợp. Cùng provider được phép theo yêu cầu.
+-- Windows binary được cross-compile, chưa chạy trên Windows. Docker Compose được cung cấp nhưng chưa thực thi vì môi trường không có Docker.
++- Bản cập nhật Windows được cross-compile, chưa chạy trên Windows. Kết quả Linux → Windows và Windows → Windows do chủ dự án báo thuộc bản cũ. Docker Compose chưa được thực thi trong đợt cập nhật này.
+ 
+-Xem [ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md) và [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) để đối chiếu protocol, kết quả kiểm thử và các mục chưa xác minh.
++Xem [ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md) và [USABILITY_IMPLEMENTATION.md](USABILITY_IMPLEMENTATION.md) để đối chiếu protocol, kết quả kiểm thử và các mục chưa xác minh.
+diff --git a/source/SETUP_GUIDE.md b/source/SETUP_GUIDE.md
+index 92cfffa..122bd3f 100644
+--- a/source/SETUP_GUIDE.md
++++ b/source/SETUP_GUIDE.md
+@@ -1,88 +1,136 @@
+-# Hướng dẫn chạy
++# Hướng dẫn sử dụng Multi-Relay Croc
+ 
+-## 1. Build hoặc dùng binary đi kèm
++## Người gửi và người nhận trên Windows
+ 
+-Yêu cầu Go 1.27.3 theo go.mod. Source snapshot nằm trong `source/` của ZIP. Các lệnh dưới đây chạy từ thư mục source đó.
++Tải `croc.exe`, mở PowerShell trong thư mục có chương trình. Người gửi chạy:
+ 
+-```sh
+-go version
+-go build -o croc-multirelay .
++```powershell
++.\croc.exe send "file.zip"
++```
++
++Người nhận mở chương trình từ thư mục muốn lưu file:
++
++```powershell
++.\croc.exe
+ ```
+ 
+-ZIP có binary Linux amd64 đã chạy demo và Windows amd64 đã cross-compile với `croc_no_tailcat`. Windows binary chưa được chạy trên máy Windows. Không có thay đổi license upstream.
++CMD cũng dùng được: `croc.exe send "file.zip"` và `croc.exe`. Nhập mật khẩu truy cập relay khi được hỏi; ký tự không hiển thị trên màn hình. Người gửi lấy mã truyền do chương trình tạo rồi gửi riêng cho người nhận. Người nhận nhập mã tại `Enter receive code:` và xác nhận nhận file. Mật khẩu relay do người quản lý cung cấp, khác với mã truyền file. Mỗi lần chạy nhập lại mật khẩu; chương trình không lưu mật khẩu đã nhập.
+ 
+-## 2. Demo tự động không cần Docker
++Không cần cài Go, WSL, cấu hình PATH, tạo YAML hoặc đặt biến môi trường. File không rỗng phải lớn hơn 32.768 byte.
+ 
+-Cần Python 3 và binary đã build. Script tạo bốn relay process với port rảnh, cấu hình tạm giống nhau cho hai client, kiểm tra readiness, truyền qua CLI, so SHA-256 và dừng toàn bộ process sau khi chạy.
++## Người gửi và người nhận trên Linux
++
++Tải `croc`, cấp quyền thực thi một lần:
+ 
+ ```sh
+-python3 scripts/multirelay/demo.py --binary ./croc-multirelay
+-python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill a
+-python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill b
++chmod +x ./croc
+ ```
+ 
+-Mỗi lần thành công in JSON có `status: PASS`, scenario, số byte và SHA-256. Kịch bản kill dùng file 8.388.612 byte, chờ dữ liệu xuất hiện ở receiver rồi terminate relay đã chọn. Script kiểm tra cả hai client ghi nhận pair `backup`. Đây là password/code fixture chỉ cho localhost, không phải credential triển khai thực tế.
++Người gửi chạy:
+ 
+-## 3. Chạy thủ công
++```sh
++./croc send file.zip
++```
+ 
+-Dùng bốn terminal hoặc máy độc lập. Thiết lập cùng `CROC_PASS` ở các relay và client qua môi trường riêng. Nếu từng relay dùng password khác, thêm `password_env` vào entry tương ứng trong YAML và đặt biến đó ở cả hai client.
++Người nhận chạy từ thư mục muốn lưu file:
+ 
+ ```sh
+-./croc-multirelay relay --host 127.0.0.1 --ports 9009,9010
+-./croc-multirelay relay --host 127.0.0.1 --ports 9019,9020
+-./croc-multirelay relay --host 127.0.0.1 --ports 9029,9030
+-./croc-multirelay relay --host 127.0.0.1 --ports 9039,9040
++./croc
+ ```
+ 
+-Ở sender và receiver chọn cùng bản `examples/multirelay/relays.yaml` bằng đường dẫn tuyệt đối:
++Nhập mật khẩu relay ở prompt ẩn, trao đổi riêng mã truyền do người gửi nhận được, nhập mã ở máy nhận và xác nhận. Giữ nguyên chính sách upstream trên Unix: mặc định nhập mã tương tác thay vì đặt mã vào command line. Không cần thêm `--no-update-check` hoặc `--multirelay-config`.
++
++## Điều kiện của hai relay mặc định
++
++Cặp `primary` gồm Relay A `34.1.133.44` (Singapore) rồi Relay B `35.213.33.213` (Tokyo); control TCP `19009`, data TCP `19010`. Thứ tự A/B cố định cho parity chẵn/lẻ. Hai dịch vụ relay và bốn endpoint TCP phải hoạt động, firewall cho phép kết nối. Phiên SSH đang chạy relay phải tiếp tục mở; thiết lập systemd nằm ngoài thay đổi này.
++
++Hai IP hiện là IP ephemeral. Nếu IP đổi, người quản lý cập nhật `src/multirelay/defaults.yaml` và build lại cả hai bản, rồi phân phối cùng cấu hình mới cho hai phía. Không có dịch vụ tải cấu hình từ xa. Cặp mặc định không có backup: lỗi relay hoặc sai mật khẩu kết thúc bằng lỗi sau khi hết cặp, không chuyển sang relay public. Không hạ kiểm tra fingerprint để kết nối hai bản cấu hình khác nhau.
++
++## Cấu hình nâng cao và chế độ legacy
++
++Thứ tự lựa chọn cho gửi/nhận file thông thường:
++
++1. `--multirelay-config /path/relays.yaml`.
++2. `CROC_MULTIRELAY_CONFIG`.
++3. File `multirelay.yaml` đã cài trong thư mục cấu hình Croc.
++4. Cặp được nhúng trong executable, nếu không yêu cầu định tuyến/chế độ legacy rõ ràng.
++
++Thư mục cấu hình ưu tiên `CROC_CONFIG_DIR`, rồi `$XDG_CONFIG_HOME/croc`, rồi `$HOME/.config/croc`, theo codebase trên cả Windows và Linux. File được chọn mà sai/mất phải báo lỗi; file đã cài mà sai cũng báo lỗi. Hai phía dùng cùng cấu hình. Ví dụ Linux:
+ 
+ ```sh
+-export CROC_MULTIRELAY_CONFIG="$PWD/examples/multirelay/relays.yaml"
+-./croc-multirelay send secret.pdf
++./croc --multirelay-config ./relays-remote.yaml send file.zip
++./croc --multirelay-config ./relays-remote.yaml
+ ```
+ 
+-File không rỗng phải lớn hơn 32 KiB. Không cần gõ địa chỉ relay khi gửi/nhận. Có thể thay biến môi trường bằng global flag `--multirelay-config /absolute/path/relays.yaml` đặt trước `send` hoặc trước transfer code.
+-
+-Trên Windows, receiver giữ cách dùng positional code của Croc:
++PowerShell:
+ 
+ ```powershell
+-$env:CROC_MULTIRELAY_CONFIG = (Resolve-Path examples/multirelay/relays.yaml).Path
+-.\croc-multirelay-windows-amd64.exe <transfer-code>
++.\croc.exe --multirelay-config .\relays-remote.yaml send "file.zip"
++.\croc.exe --multirelay-config .\relays-remote.yaml
+ ```
+ 
+-Commit upstream được chọn không mặc định cho phép code trong command line trên Unix, do code xuất hiện trong process list. Bản mở rộng giữ chính sách đó. Trên Unix, chạy client rồi dán code vào prompt hoặc dùng biến môi trường cho chạy tự động:
++Cấu hình custom giữ nguyên `password_env` riêng của từng relay; chương trình không giả định các relay custom chung mật khẩu và không hiện prompt mật khẩu mới cho chúng. Relay không khai báo `password_env` giữ cơ chế fallback password hiện có. Với cặp nhúng, nếu `CROC_REMOTE_RELAY_PASS` có giá trị không rỗng thì dùng trực tiếp, nếu không thì hỏi tương tác. Biến này không thay thế các biến riêng của cấu hình custom.
++
++Chạy không tương tác cần cung cấp credential qua môi trường của hệ thống automation. Nếu thiếu, chương trình báo cách xử lý thay vì chờ password vô hạn. Không đặt mật khẩu vào command line hoặc commit vào Git. Với mật khẩu đã có nhưng sai, cơ chế xác thực relay hiện có trả lỗi; kiểm tra mật khẩu với người quản lý và chạy lại.
++
++`--single-relay` chủ động dùng Croc legacy, bỏ qua file pool đã cài; không kết hợp với flag/biến chọn pool custom. Các tùy chọn explicit `--relay`, `--relay6`, `--local`, `--ip`, `send --no-multi`, `send --qrcode`, `send --transport derp` giữ cách chạy legacy khi không chọn pool custom. Các địa chỉ/chế độ legacy đã nhớ cũng được giữ. Pool custom vẫn giữ kiểm tra tương thích hiện có. `--transport relay` và `send --no-local` không tắt cặp nhúng. Các lệnh relay server, ssh, store, revoke, help, version và completion không tự tải cặp nhúng hoặc hỏi mật khẩu client.
++
++Thông báo cập nhật upstream mặc định tắt, kể cả cấu hình đã nhớ từ bản trước không lưu lựa chọn này. `--no-update-check=false`, `CROC_NO_UPDATE_CHECK=0` hoặc `CROC_DO_CHECK=1` chủ động bật kiểm tra upstream; `CROC_DO_CHECK=0` tắt kiểm tra. `croc update --check` chỉ xem phiên bản upstream, không xác định bản mới nhất của fork. `croc update` và `croc upgrade` không cài upstream; thay executable bằng bản fork được build mới từ người quản lý.
++
++## Build và sửa địa chỉ mặc định
++
++Chạy trong `source/`, dùng Go 1.27.3 trở lên. Mật khẩu riêng không được có trong YAML, source hoặc build flags. Chỉ sửa địa chỉ/port public trong `src/multirelay/defaults.yaml`, giữ schema và thứ tự relay. Loader hiện có kiểm tra YAML và fingerprint; không tạo file config tạm cho người dùng.
++
++Build theo quy ước CGO tắt, trimpath và strip của repository. Tag `croc_no_tailcat` đã được dùng cho bản Windows trước đây; hai binary phân phối này dùng cùng tag relay-only. Tên phát triển cũ vẫn dùng được nếu đổi đường dẫn `-o`.
++
++Linux shell, tạo output riêng trước khi thay binary đang hoạt động:
+ 
+ ```sh
+-./croc-multirelay
+-# Hoặc:
+-CROC_SECRET='<transfer-code>' ./croc-multirelay
++mkdir -p dist/linux-amd64 dist/windows-amd64
++CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/linux-amd64/croc .
++CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/windows-amd64/croc.exe .
++sha256sum dist/linux-amd64/croc dist/windows-amd64/croc.exe
+ ```
+ 
+-Bản upstream có `--classic` nếu người dùng chủ động muốn thay chính sách positional code. Demo không thay thiết lập classic của người dùng.
++Native PowerShell, khi người phát triển có Go:
+ 
+-File cấu hình mặc định là `multirelay.yaml` trong thư mục cấu hình Croc: ưu tiên `CROC_CONFIG_DIR`, tiếp theo `$XDG_CONFIG_HOME/croc`, cuối cùng `$HOME/.config/croc` theo quy ước codebase, kể cả Windows. Có thể cài file một lần tại đó để không cần chọn đường dẫn ở mỗi lệnh. File mặc định không tồn tại thì chạy legacy. File được chọn rõ bằng biến hoặc flag mà không tồn tại thì báo lỗi.
++```powershell
++$env:CGO_ENABLED = "0"
++$env:GOARCH = "amd64"
++$env:GOOS = "windows"
++go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags="-s -w -buildid=" -o dist/windows-amd64/croc.exe .
++Get-FileHash .\dist\windows-amd64\croc.exe -Algorithm SHA256
++```
++
++Kiểm thử trước khi phân phối lại; ghi SHA-256 cho đúng file cuối. Không cần build hoặc phân phối `croc-update` cho người dùng này.
++
++## Demo và triển khai nâng cao
+ 
+-Để thử failover thủ công, dùng file đủ lớn và có thể giới hạn upload bằng `--throttleUpload 1m` trước `send`. Sau khi có tiến độ, dừng relay A hoặc B. Cả client phải báo chuyển sang cặp backup C+D. Không đổi YAML khi transfer đang chạy. Sau khi thành công, so sánh `sha256sum` trên Linux hoặc `Get-FileHash -Algorithm SHA256` trên PowerShell.
++Demo local cần Python 3 và executable đã build. Script tạo bốn relay process để kiểm tra một cặp chính và một cặp backup, không tạo thêm server cloud:
+ 
+-## 4. Docker Compose tùy chọn
++```sh
++python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc
++python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc --kill a
++python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc --kill b
++```
+ 
+-Chưa thực thi trong môi trường phát triển vì không có Docker. Bản demo process ở trên đã được thực thi.
++Các fixture mật khẩu/mã trong demo chỉ dùng localhost. Cấu hình custom chọn explicit nên không hỏi mật khẩu cặp cloud. Demo kiểm tra SHA-256 và dọn process. Backup trong demo không có nghĩa triển khai cloud hiện có backup.
++
++Relay server giữ lệnh và biến `CROC_PASS` hiện có. Ví dụ host loopback cho phát triển:
+ 
+ ```sh
+-cp deploy/multirelay/.env.example deploy/multirelay/.env
+-# Sửa CROC_PASS trong .env riêng, rồi đặt cùng password ở client.
+-docker compose -f deploy/multirelay/compose.yaml --env-file deploy/multirelay/.env up --build -d
+-docker compose -f deploy/multirelay/compose.yaml stop relay-a
+-# Hoặc stop relay-b để thử lỗi lane 1.
+-docker compose -f deploy/multirelay/compose.yaml down
++./croc relay --host 127.0.0.1 --ports 9009,9010
+ ```
+ 
+-Port chỉ publish trên localhost. Mỗi service chạy user không phải root và filesystem read-only. Cấu hình Compose phục vụ kiểm thử trên một máy, không chứng minh geographic isolation hoặc chịu được host-wide compromise.
++Cấu hình mẫu nằm ở `examples/multirelay/relays.yaml`. Docker Compose tùy chọn nằm ở `deploy/multirelay/compose.yaml`; chưa chạy Docker trong đợt thay đổi này. Không coi bốn process local là bằng chứng cách ly địa lý.
++
++## Lỗi và giới hạn
+ 
+-## 5. Lỗi thường gặp
++- `relay password required`: mở terminal tương tác hoặc cấu hình credential môi trường cho automation.
++- `relay password input canceled or closed`: nhập bị hủy/EOF; chạy lại. Ctrl-C hoặc cancellation khôi phục terminal.
++- `no unused multirelay pair remains`: kiểm tra cả hai relay, firewall, IP và mật khẩu. Cặp nhúng chỉ có một lần thử; nhập lại mật khẩu đúng và bắt đầu transfer mới.
++- `authenticated ... mismatch`: hai đầu khác cấu hình/protocol/attempt; đồng bộ bản executable hoặc YAML custom.
++- File 1–32.768 byte bị từ chối; dùng file lớn hơn. File rỗng được xử lý bằng metadata. Không hỗ trợ symlink trong Multi-Relay.
++- Khôi phục chunk chỉ trong cùng process; khởi động lại không phục hồi bảng verified trong RAM. File dở dang không phải kết quả thành công.
+ 
+-- `no unused multirelay pair remains`: hết pool. Kiểm tra cả bốn relay và kết nối ở hai phía rồi bắt đầu logical transfer mới.
+-- `authenticated ... mismatch`: cả hai đã gặp nhau nhưng config/protocol/attempt không khớp. Sửa cùng cấu hình ở hai đầu, không bỏ kiểm tra fingerprint.
+-- Không rendezvous được: có thể địa chỉ, password, firewall hoặc config khác ngay cặp đầu. Chưa có authenticated comparison nên không kết luận mismatch đã được xác minh.
+-- File nhỏ: dùng file demo lớn hơn 32 KiB. Chưa có fragmentation cho một-chunk file.
+-- Phần file dở dang còn trên receiver: transfer chưa hoàn tất. Trong cùng process, failover tự tiếp tục. Sau khi khởi động client mới, bảng verified cũ không còn.
++Bản cũ được chủ dự án báo đã chạy Linux → Windows và Windows → Windows. Bản cập nhật được kiểm thử trên Linux và cross-compile Windows AMD64; cần thực hiện [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md) trên Windows thật. Không coi cross-compile hoặc kết quả bản cũ là đã kiểm thử runtime bản Windows mới. Chi tiết kết quả, base commit và giới hạn thực thi nằm trong [USABILITY_IMPLEMENTATION.md](USABILITY_IMPLEMENTATION.md).
+diff --git a/source/TESTING.md b/source/TESTING.md
+index 45a8873..5b63a76 100644
+--- a/source/TESTING.md
++++ b/source/TESTING.md
+@@ -1,3 +1,15 @@
++# Usability update checks
++
++The single-executable update is based on branch `main`, commit `da674cd826c1c18409fab8240e524e34cb632be1`. Its current test results and exact exclusions are recorded in [USABILITY_IMPLEMENTATION.md](USABILITY_IMPLEMENTATION.md); manual Windows/Linux checks are in [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md). The results below describe the earlier protocol implementation and must not be read as validation of newly built executables.
++
++Focused checks for the new configuration, authentication and terminal behavior:
++
++```sh
++go test -race -tags croc_no_tailcat ./src/multirelay ./src/croc ./src/cli -run 'TestBuiltin|TestMultiRelay|TestRelayPasswordTerminal|TestNoUpdateCheck|TestFailedSendAndReceiveRunDeferredVersionNotice' -count=1
++```
++
++These use local relay fixtures, not live cloud credentials. Linux PTYs verify hidden password input, backspace, Ctrl-C, EOF, context cancellation and restoration of terminal state. The same source cross-compiles for native Windows, whose console behavior must be verified on Windows.
++
+ # Kiểm thử
+ 
+ Các lệnh dưới đây chạy từ root source với Go 1.27.3. Kết quả thực tế và log nằm trong `docs/multirelay/test-results/`. Log chỉ được bỏ ANSI và chuẩn hóa khoảng trắng để đọc và tạo patch.
+diff --git a/source/USABILITY_IMPLEMENTATION.md b/source/USABILITY_IMPLEMENTATION.md
+new file mode 100644
+index 0000000..5ddee5d
+--- /dev/null
++++ b/source/USABILITY_IMPLEMENTATION.md
+@@ -0,0 +1,93 @@
++# Single-executable usability update
++
++Implemented against repository `https://github.com/kelvincipher/Multi-Relay-Croc.git`, branch **main**, exact base commit **da674cd826c1c18409fab8240e524e34cb632be1**. No remote push or release was performed. Existing tracked binaries in `bin/` were not overwritten. The build retains version `11.6.6`; use the supplied SHA-256 values to identify this candidate precisely.
++
++Ordinary clients now run `./croc send file.zip` / `./croc` on Linux or `.\croc.exe send "file.zip"` / `.\croc.exe` on Windows. They automatically select the embedded primary pair and reuse `CROC_REMOTE_RELAY_PASS` when nonempty, otherwise prompt for a hidden relay access password. The receive-code prompt and transfer-code generation remain unchanged. There is no credential persistence, alias, wrapper, installer, remote config service or new dependency.
++
++## Implementation and precedence
++
++`src/multirelay/defaults.yaml` centralizes the public Google Cloud endpoints, relay order, ports and password variable name. Standard Go embedding feeds the existing strict parser, validator and fingerprint code. A private runtime password binding is cloned onto the parsed pool, preserved by endpoint resolution, excluded from JSON/YAML/fingerprints and redacted when formatted. Existing control/data authentication continues calling `Relay.Password`; no protocol call sites were changed.
++
++The CLI passes the parsed pool through `Options.MultiRelayPool`, excluded from remembered JSON. The built-in password never enters the legacy `Options.RelayPassword`, avoiding its existing save/command-printing path. No `os.Setenv`, temp configuration, password argument or plaintext credential file is introduced. Only the public embedded YAML is compiled into the executable; no production relay password was supplied, read or embedded.
++
++Explicit flag > configuration environment > installed YAML > built-in pair, unless an intentional legacy route/mode is selected. Custom pools retain existing per-relay environment resolution, including different passwords. Their invalid/missing configurations remain errors. Existing explicit relay, local/IP, no-multi, QR and DERP options retain legacy behavior when no custom pool is selected; remembered legacy addresses/modes also remain effective. New `--single-relay` explicitly selects legacy operation and ignores an installed pool, while conflicting explicit custom-pool selections fail. The program does not automatically opt into legacy mode when a built-in selection fails.
++
++The hidden reader uses the existing `golang.org/x/term` line editor. It enters hidden terminal mode before its blocking read and restores terminal state before returning after success, EOF, an input error or cancellation. Input editing never writes password characters. A nonterminal without credentials gets an immediate error naming the interactive-terminal and automation-environment alternatives. As with the existing receive-code input helper, cancellation can leave one blocked reader until the CLI process exits; the terminal has already been restored. Wrong passwords are rejected by the existing relay protocol and finite pair-exhaustion behavior; the application does not repeatedly reprompt or change credentials automatically.
++
++Upstream update notices are opt-in by default. An older remembered `NoUpdateCheck:false` cannot accidentally enable them; explicit opt-ins remain functional. `croc update` / `upgrade` installation is blocked, and upstream notices now direct users to this fork's maintainer. Read-only `update --check` and the existing registration compatibility operation remain available. The separate upstream updater program is not distributed with this candidate.
++
++No chunking, encryption, ordering, matching, retry, integrity, admission-control, relay-server or verified-chunk preservation mechanism was redesigned. The core accepts an optional in-memory configuration and explicit CLI legacy bypass; the authenticated transfer path is unchanged.
++
++## Automated validation actually performed
++
++Go **1.27.3**, Linux AMD64. The normal distribution uses established `croc_no_tailcat` relay-only builds with CGO disabled. No Go module or dependency version changed.
++
++| Check | Result | Evidence |
++|---|---|---|
++| Focused race run: defaults, authentication, existing Multi-Relay security/transfer/failover tests, CLI update behavior and Linux terminal handling | PASS, all three selected packages | `docs/usability/test-results/race-focused-final.log` |
++| Additional race run after final test additions: custom flag precedence, actual remembered-file exclusion, unreachable in-memory pool, password terminal cases and update tests | PASS | `docs/usability/test-results/final-additional.log` |
++| Default build (without relay-only tag), focused CLI/core/config tests | PASS | `docs/usability/test-results/default-build-focused.log` |
++| Repository-wide relay-only tests with four baseline-confirmed environment exclusions | PASS: 34 tested packages; 3 packages without tests | `docs/usability/test-results/full-regression-final.log` |
++| Final Linux executable: help/version/update safeguards, noninteractive send/receive errors, hidden password prompts, empty input and Ctrl-C restoration | PASS: 12 black-box checks | `docs/usability/test-results/binary-smoke.json` |
++| Separate CLI processes: ordinary local custom-pool transfer | PASS, 262,148 bytes, SHA-256 matched | `docs/usability/test-results/demo-normal.log` |
++| Separate CLI processes: terminate primary Relay A; resume with backup | PASS, 8,388,612 bytes, SHA-256 matched | `docs/usability/test-results/demo-a.log` |
++| Separate CLI processes: terminate primary Relay B; resume with backup | PASS, 8,388,612 bytes, SHA-256 matched | `docs/usability/test-results/demo-b.log` |
++| Linux AMD64 static binary | Build PASS; runtime checks above PASS | `docs/usability/test-results/build-linux-final.log` (empty log means no build diagnostics) |
++| Windows AMD64 executable | Cross-compile PASS; runtime not tested | `docs/usability/test-results/build-windows-final.log` |
++
++The local in-memory-pool tests use the built-in schema with endpoint addresses replaced by loopback fixtures and no environment password. They verify successful authentication, wrong-password rejection, unreachable relays without legacy fallback, invalid configuration rejection and explicit-file precedence. They do not claim a cloud transfer. Configuration tests confirm A/B order, existing validation, credential-independent fingerprints, credential preservation after Resolve and no credential serialization. CLI tests cover ordinary send/receive selection, flag/environment/installed-pool overrides, env reuse, empty input/errors/cancellation, noninteractive failure, unaffected help/version/relay commands, explicit legacy modes and blocked update installation.
++
++Linux PTYs exercise actual hidden console input, password editing, Ctrl-C, EOF, external context cancellation, reader errors and terminal restoration. Final binary smoke checks confirm the exact short send/receive commands reach the hidden prompt without a YAML file or credential environment variable. The subsequent empty/canceled input is rejected before contacting the cloud relays.
++
++Delivered log files normalize ANSI escapes, indentation and trailing whitespace for review; test names, commands and outcomes remain unchanged.
++
++### Exact test commands
++
++Run from `source/` using Go 1.27.3:
++
++```sh
++go test -race -tags croc_no_tailcat ./src/multirelay ./src/croc ./src/cli -run 'TestBuiltin|TestMultiRelay|TestRelayPasswordTerminal|TestNoUpdateCheck|TestFailedSendAndReceiveRunDeferredVersionNotice' -count=1
++go test -race -tags croc_no_tailcat ./src/cli ./src/croc -run 'TestMultiRelayCustomFlag|TestMultiRelayInMemoryUnreachable|TestRelayPasswordTerminal|TestUpdate|TestNoUpdateCheck|TestTransferVersion|TestForcedTransfer|TestFailedSend' -count=1
++go test ./src/cli ./src/croc ./src/multirelay -run 'TestBuiltin|TestMultiRelay|TestRelayPasswordTerminal' -count=1
++go test -tags croc_no_tailcat ./... -skip '^(TestStoreCommandUploads|TestLocalIP|TestHalfClose|TestTailcat)$' -count=1 -timeout 5m
++```
++
++The CLI demos used the final Linux executable with `scripts/multirelay/demo.py --binary /path/to/croc`, then `--kill a` and `--kill b`. Proxy environment variables were unset for these loopback-only demos. Their custom local pool/fixture credentials are part of the preexisting script. No production credentials were used.
++
++### Baseline-confirmed exclusions
++
++An initial wider run failed on the environment-dependent `internal/tailcat` tests as well as the previously recorded CLI/utils failures. All four named exclusions were reproduced on an untouched detached worktree at the exact base commit:
++
++- `TestStoreCommandUploads`: four subcases return `upstream failure` in this environment. Root cause was not established; not changed by this update.
++- `TestLocalIP`: cannot obtain the expected local route/address in this environment.
++- `internal/tailcat.TestHalfClose` and `internal/tailcat.TestTailcat`: netlink routing access is denied (`operation not permitted`).
++
++See `baseline-known-failures.log`, `baseline-tailcat.log` and the initial `full-regression.log`. No tests were deleted or rewritten to conceal these failures. The final broad result is **the suite with these explicit exclusions**, not an unqualified `go test ./...` pass.
++
++## Builds, checksums and delivery
++
++Both final executables were built to new output directories, after focused validation, using:
++
++```sh
++CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/linux-amd64/croc .
++CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/windows-amd64/croc.exe .
++```
++
++Linux is a stripped, statically linked ELF AMD64 binary; no extra runtime library is needed. Windows is a PE32+ AMD64 console executable and has only been cross-compiled, not run under Windows or Wine.
++
++```text
++615bb9936f2ac483de29c7c32ccccb35389c191bb90f5e5322aac1c60b6aa406  croc
++0755927d38f3e15a29acce9b36061963d946fe544d61214cedf6c718dfd6fdc7  croc.exe
++```
++
++The changed-files ZIP contains complete repository-relative files. Extract/overlay at the root of a checkout of the base repository. It includes updated README/setup/testing documents, source, meaningful automated tests, this implementation record, a complete file manifest and supporting test logs. `docs/usability/changes.patch` supplies the corresponding diff for review. Binaries and `SHA256SUMS.txt` are separate downloads; ordinary users only need their operating system's executable.
++
++For manual native Windows/Linux testing and cloud acceptance, follow [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md). For ordinary use, custom configuration and rebuilding after an IP change, follow [SETUP_GUIDE.md](SETUP_GUIDE.md).
++
++## Execution limits and deployment facts
++
++The new Windows executable has not been runtime-tested. The owner reported older Linux-to-Windows and Windows-to-Windows transfers; those results do not validate this update. The private production relay password was unavailable, so no new authenticated Google Cloud transfer was attempted. No cloud service, firewall, IP reservation, DNS, systemd unit or server deployment was changed.
++
++The built-in configuration has one primary pair only and uses ephemeral IPs. Both relay services must remain running; a changed IP requires editing `src/multirelay/defaults.yaml` and distributing rebuilt executables to both peers. The automatic failover demos use local backup fixtures; no cloud backup exists or was added. Nonempty files must still be larger than 32,768 bytes. Empty files remain supported through metadata; symlinks remain unsupported. Verified chunk state remains in process memory, and restarting a client does not restore it.
++
++The complete added/modified file list is [docs/usability/changed-files.txt](docs/usability/changed-files.txt). The implementation map recorded before edits is [docs/usability/INSPECTION.md](docs/usability/INSPECTION.md).
+diff --git a/source/docs/usability/BUILD_RESULTS.json b/source/docs/usability/BUILD_RESULTS.json
+new file mode 100644
+index 0000000..0a24d3e
+--- /dev/null
++++ b/source/docs/usability/BUILD_RESULTS.json
+@@ -0,0 +1,33 @@
++{
++  "repository": "https://github.com/kelvincipher/Multi-Relay-Croc.git",
++  "base_branch": "main",
++  "base_commit": "da674cd826c1c18409fab8240e524e34cb632be1",
++  "version": "11.6.6",
++  "toolchain": "go1.27.3",
++  "build_tags": "netgo,osusergo,croc_no_tailcat",
++  "linux_amd64_runtime_tested": true,
++  "windows_amd64_cross_compile": true,
++  "windows_runtime_tested": false,
++  "new_cloud_transfer_tested": false,
++  "full_suite_excluded_tests": [
++    "TestStoreCommandUploads",
++    "TestLocalIP",
++    "TestHalfClose",
++    "TestTailcat"
++  ],
++  "baseline_failures_reproduced": true,
++  "package_results": {
++    "passed": 34,
++    "without_tests": 3
++  },
++  "binary_smoke_checks": 12,
++  "local_cli_scenarios": [
++    "normal",
++    "kill-a",
++    "kill-b"
++  ],
++  "checksums": [
++    "615bb9936f2ac483de29c7c32ccccb35389c191bb90f5e5322aac1c60b6aa406  croc",
++    "0755927d38f3e15a29acce9b36061963d946fe544d61214cedf6c718dfd6fdc7  croc.exe"
++  ]
++}
+diff --git a/source/docs/usability/INSPECTION.md b/source/docs/usability/INSPECTION.md
+new file mode 100644
+index 0000000..3dce757
+--- /dev/null
++++ b/source/docs/usability/INSPECTION.md
+@@ -0,0 +1,16 @@
++# Inspection before edits
++
++Base branch: main
++Base commit: da674cd826c1c18409fab8240e524e34cb632be1
++Repository: https://github.com/kelvincipher/Multi-Relay-Croc.git
++Source root: source/
++Toolchain required and available: Go 1.27.3 linux/amd64.
++
++CLI: source/src/cli/cli.go; send/receive call configureMultiRelay before public-relay discovery. Store, ssh, relay, help and version have independent paths.
++Selection: source/src/cli/multirelay.go and source/src/multirelay/config.go. Existing priority flag, environment, installed YAML; absence retains legacy mode. YAML schema in request is accepted. Strict fingerprint includes password variable names but excludes their values.
++Core: source/src/croc/croc.go loads config and resolves addresses. Relay.Password is used by control and data connections. Preserve those authentication call sites and protocol.
++Passwords: existing golang.org/x/term dependency available. Current Options.RelayPassword can be remembered, so the new password must not enter that field. Bind it privately to a parsed in-memory configuration excluded from Options JSON.
++Updates: source/src/cli/updatecheck.go checks schollz/croc; explicit updateCommand prepares the upstream updater. Default checks will be opt-in and update installation blocked in this fork.
++Build: source/Makefile uses CGO_ENABLED=0, trimpath and stripped binaries. Existing Windows distribution uses croc_no_tailcat; use the established relay-only tag for both deliverables.
++Minimum implementation: embed default YAML; extend loader with in-memory credential binding; pass optional parsed configuration into core; extend CLI selection and terminal password reader; default update checks off and block upstream installation. No transfer/frame/retry changes.
++Tests: add CLI/default/parser coverage; existing multirelay, core, crypto, relay tests and local normal/kill-A/kill-B process demos. Baseline known failures in TESTING.md must be rechecked rather than assumed.
+diff --git a/source/docs/usability/changed-files.txt b/source/docs/usability/changed-files.txt
+new file mode 100644
+index 0000000..e68a68a
+--- /dev/null
++++ b/source/docs/usability/changed-files.txt
+@@ -0,0 +1,38 @@
++README.md
++source/MANUAL_ACCEPTANCE.md
++source/README_MULTIRELAY.md
++source/SETUP_GUIDE.md
++source/TESTING.md
++source/USABILITY_IMPLEMENTATION.md
++source/docs/usability/BUILD_RESULTS.json
++source/docs/usability/INSPECTION.md
++source/docs/usability/changed-files.txt
++source/docs/usability/changes.patch
++source/docs/usability/test-results/baseline-focused.log
++source/docs/usability/test-results/baseline-known-failures.log
++source/docs/usability/test-results/baseline-tailcat.log
++source/docs/usability/test-results/binary-smoke.json
++source/docs/usability/test-results/build-linux-final.log
++source/docs/usability/test-results/build-windows-final.log
++source/docs/usability/test-results/default-build-focused.log
++source/docs/usability/test-results/demo-a.log
++source/docs/usability/test-results/demo-b.log
++source/docs/usability/test-results/demo-normal.log
++source/docs/usability/test-results/final-additional.log
++source/docs/usability/test-results/full-regression-final.log
++source/docs/usability/test-results/full-regression.log
++source/docs/usability/test-results/race-focused-final.log
++source/src/cli/cli.go
++source/src/cli/defaults_test.go
++source/src/cli/multirelay.go
++source/src/cli/relay_password.go
++source/src/cli/relay_password_linux_test.go
++source/src/cli/update.go
++source/src/cli/updatecheck.go
++source/src/cli/updatecheck_test.go
++source/src/croc/croc.go
++source/src/croc/multirelay_defaults_test.go
++source/src/multirelay/config.go
++source/src/multirelay/defaults.go
++source/src/multirelay/defaults.yaml
++source/src/multirelay/defaults_test.go
+diff --git a/source/docs/usability/test-results/baseline-focused.log b/source/docs/usability/test-results/baseline-focused.log
+new file mode 100644
+index 0000000..9947fde
+--- /dev/null
++++ b/source/docs/usability/test-results/baseline-focused.log
+@@ -0,0 +1,31 @@
++go: downloading go.yaml.in/yaml/v3 v3.0.6
++go: downloading github.com/rivo/uniseg v0.4.7
++go: downloading github.com/schollz/pake/v3 v3.2.1
++go: downloading github.com/schollz/progressbar/v3 v3.19.1
++go: downloading github.com/stretchr/testify v1.12.1
++go: downloading github.com/magisterquis/connectproxy v0.0.0-20200725203833-3582e84f0c9b
++go: downloading golang.org/x/net v0.62.0
++go: downloading golang.org/x/sys v0.50.0
++go: downloading golang.org/x/term v0.48.0
++go: downloading github.com/mattn/go-colorable v0.1.16
++go: downloading github.com/mattn/go-isatty v0.0.24
++go: downloading github.com/cespare/xxhash/v2 v2.3.0
++go: downloading github.com/denisbrodbeck/machineid v1.0.1
++go: downloading github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
++go: downloading github.com/schollz/peerdiscovery v1.7.6
++go: downloading github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
++go: downloading golang.org/x/time v0.16.0
++go: downloading github.com/kalafut/imohash v1.1.1
++go: downloading github.com/minio/highwayhash v1.0.4
++go: downloading github.com/twmb/murmur3 v1.2.2
++go: downloading filippo.io/edwards25519 v1.2.0
++go: downloading github.com/tscholl2/siec v0.0.0-20240310163802-c2c6f6198406
++go: downloading golang.org/x/text v0.44.0
++go: downloading golang.org/x/crypto v0.59.0
++go: downloading github.com/mitchellh/colorstring v0.0.0-20190213212951-d06e56a500db
++go: downloading tailscale.com v1.104.6
++go: downloading go4.org/mem v0.0.0-20240501181205-ae6ca9944745
++go: downloading github.com/go-json-experiment/json v1.27.2
++go: downloading golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920
++ok      github.com/schollz/croc/v11/src/multirelay  0.022s [no tests to run]
++ok      github.com/schollz/croc/v11/src/cli 0.005s
+diff --git a/source/docs/usability/test-results/baseline-known-failures.log b/source/docs/usability/test-results/baseline-known-failures.log
+new file mode 100644
+index 0000000..f4c2e93
+--- /dev/null
++++ b/source/docs/usability/test-results/baseline-known-failures.log
+@@ -0,0 +1,38 @@
++[debug] 16:57:33 service.go:431: stored-transfer cleanup: scanned=0 processed=0 busy=0 scan_errors=0 transfer_errors=0
++--- FAIL: TestStoreCommandUploads (9.37s)
++    --- FAIL: TestStoreCommandUploads/store_defaults (2.11s)
++        store_test.go:217:
++                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
++                Error:          Received unexpected error:
++                                upstream failure
++                Test:           TestStoreCommandUploads/store_defaults
++    --- FAIL: TestStoreCommandUploads/store_custom (2.95s)
++        store_test.go:217:
++                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
++                Error:          Received unexpected error:
++                                upstream failure
++                Test:           TestStoreCommandUploads/store_custom
++    --- FAIL: TestStoreCommandUploads/send_defaults (2.24s)
++        store_test.go:217:
++                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
++                Error:          Received unexpected error:
++                                upstream failure
++                Test:           TestStoreCommandUploads/send_defaults
++    --- FAIL: TestStoreCommandUploads/send_custom (2.08s)
++        store_test.go:217:
++                Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/cli/store_test.go:217
++                Error:          Received unexpected error:
++                                upstream failure
++                Test:           TestStoreCommandUploads/send_custom
++FAIL
++FAIL    github.com/schollz/croc/v11/src/cli 9.388s
++[error] 2026/11/28 16:57:33 logger.go:142: dial udp 8.8.8.8:80: connect: network is unreachable
++
++--- FAIL: TestLocalIP (0.00s)
++    utils_test.go:426:
++            Error Trace:    /workspace/scratch/0d9f41e1d34e/baseline/source/src/utils/utils_test.go:426
++            Error:          Should be true
++            Test:           TestLocalIP
++FAIL
++FAIL    github.com/schollz/croc/v11/src/utils   0.005s
++FAIL
+diff --git a/source/docs/usability/test-results/baseline-tailcat.log b/source/docs/usability/test-results/baseline-tailcat.log
+new file mode 100644
+index 0000000..8c1a248
+--- /dev/null
++++ b/source/docs/usability/test-results/baseline-tailcat.log
+@@ -0,0 +1,14 @@
++--- FAIL: TestHalfClose (0.00s)
++    tailcat_test.go:145: DERP httpsrv listener: 127.0.0.1:45241
++    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
++    tailcat_test.go:190: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
++    stuntest.go:65: STUN server shutdown
++--- FAIL: TestTailcat (0.01s)
++    tailcat_test.go:63: DERP httpsrv listener: 127.0.0.1:42993
++    tailcat_test.go:64: DERPMap: {"Regions":{"1":{"RegionID":1,"RegionCode":"test","RegionName":"","Nodes":[{"Name":"t1","RegionID":1,"HostName":"127.0.0.1","IPv4":"127.0.0.1","IPv6":"none","STUNPort":51399,"DERPPort":42993,"InsecureForTests":true,"STUNTestIP":"127.0.0.1"}]}}}
++    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
++    tailcat_test.go:97: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
++    stuntest.go:65: STUN server shutdown
++FAIL
++FAIL    github.com/schollz/croc/v11/internal/tailcat    0.030s
++FAIL
+diff --git a/source/docs/usability/test-results/binary-smoke.json b/source/docs/usability/test-results/binary-smoke.json
+new file mode 100644
+index 0000000..5f4591c
+--- /dev/null
++++ b/source/docs/usability/test-results/binary-smoke.json
+@@ -0,0 +1,80 @@
++[
++  {
++    "command": [
++      "--help"
++    ],
++    "status": "PASS",
++    "exit_code": 0
++  },
++  {
++    "command": [
++      "--version"
++    ],
++    "status": "PASS",
++    "exit_code": 0
++  },
++  {
++    "command": [
++      "send",
++      "--help"
++    ],
++    "status": "PASS",
++    "exit_code": 0
++  },
++  {
++    "command": [
++      "relay",
++      "--help"
++    ],
++    "status": "PASS",
++    "exit_code": 0
++  },
++  {
++    "command": [
++      "update"
++    ],
++    "status": "PASS",
++    "exit_code": 1
++  },
++  {
++    "command": [
++      "upgrade"
++    ],
++    "status": "PASS",
++    "exit_code": 1
++  },
++  {
++    "command": "receive",
++    "scenario": "noninteractive without credentials",
++    "status": "PASS"
++  },
++  {
++    "command": "send file.zip",
++    "scenario": "noninteractive without credentials",
++    "status": "PASS"
++  },
++  {
++    "command": "send",
++    "scenario": "hidden prompt and empty",
++    "status": "PASS",
++    "terminal_restored": true
++  },
++  {
++    "command": "send",
++    "scenario": "hidden prompt and cancel",
++    "status": "PASS",
++    "terminal_restored": true
++  },
++  {
++    "command": "receive",
++    "scenario": "hidden prompt and empty",
++    "status": "PASS",
++    "terminal_restored": true
++  },
++  {
++    "command": "receive",
++    "scenario": "hidden prompt and cancel",
++    "status": "PASS",
++    "terminal_restored": true
++  }
++]
+diff --git a/source/docs/usability/test-results/build-linux-final.log b/source/docs/usability/test-results/build-linux-final.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/source/docs/usability/test-results/build-windows-final.log b/source/docs/usability/test-results/build-windows-final.log
+new file mode 100644
+index 0000000..e69de29
+diff --git a/source/docs/usability/test-results/default-build-focused.log b/source/docs/usability/test-results/default-build-focused.log
+new file mode 100644
+index 0000000..57faac5
+--- /dev/null
++++ b/source/docs/usability/test-results/default-build-focused.log
+@@ -0,0 +1,3 @@
++ok      github.com/schollz/croc/v11/src/cli 0.021s
++ok      github.com/schollz/croc/v11/src/croc    10.206s
++ok      github.com/schollz/croc/v11/src/multirelay  0.006s
+diff --git a/source/docs/usability/test-results/demo-a.log b/source/docs/usability/test-results/demo-a.log
+new file mode 100644
+index 0000000..476a202
+--- /dev/null
++++ b/source/docs/usability/test-results/demo-a.log
+@@ -0,0 +1 @@
++{"status": "PASS", "scenario": "kill-a", "bytes": 8388612, "sha256": "d39c5647373e8e94a7fd07000ba980949406ee4a928f4b856aa170238244d1bd"}
+diff --git a/source/docs/usability/test-results/demo-b.log b/source/docs/usability/test-results/demo-b.log
+new file mode 100644
+index 0000000..e68005e
+--- /dev/null
++++ b/source/docs/usability/test-results/demo-b.log
+@@ -0,0 +1 @@
++{"status": "PASS", "scenario": "kill-b", "bytes": 8388612, "sha256": "d39c5647373e8e94a7fd07000ba980949406ee4a928f4b856aa170238244d1bd"}
+diff --git a/source/docs/usability/test-results/demo-normal.log b/source/docs/usability/test-results/demo-normal.log
+new file mode 100644
+index 0000000..8f1280c
+--- /dev/null
++++ b/source/docs/usability/test-results/demo-normal.log
+@@ -0,0 +1 @@
++{"status": "PASS", "scenario": "normal", "bytes": 262148, "sha256": "3363764fb5d0081f5369a4c9b0a481e07e96a70eef23e1691d78819c0b56e5b6"}
+diff --git a/source/docs/usability/test-results/final-additional.log b/source/docs/usability/test-results/final-additional.log
+new file mode 100644
+index 0000000..1f3663e
+--- /dev/null
++++ b/source/docs/usability/test-results/final-additional.log
+@@ -0,0 +1,2 @@
++ok      github.com/schollz/croc/v11/src/cli 1.690s
++ok      github.com/schollz/croc/v11/src/croc    1.075s
+diff --git a/source/docs/usability/test-results/full-regression-final.log b/source/docs/usability/test-results/full-regression-final.log
+new file mode 100644
+index 0000000..11fdbb9
+--- /dev/null
++++ b/source/docs/usability/test-results/full-regression-final.log
+@@ -0,0 +1,37 @@
++ok      github.com/schollz/croc/v11 0.100s
++ok      github.com/schollz/croc/v11/cmd/croc-update 0.012s
++?       github.com/schollz/croc/v11/cmd/croc-web    [no test files]
++ok      github.com/schollz/croc/v11/internal/cli    0.013s
++ok      github.com/schollz/croc/v11/internal/sshclient  0.040s
++ok      github.com/schollz/croc/v11/internal/tailcat    0.037s
++ok      github.com/schollz/croc/v11/internal/update 7.567s
++ok      github.com/schollz/croc/v11/src/bundle  0.018s
++ok      github.com/schollz/croc/v11/src/cli 0.962s
++ok      github.com/schollz/croc/v11/src/codephrase  0.013s
++ok      github.com/schollz/croc/v11/src/comm    0.730s
++ok      github.com/schollz/croc/v11/src/compress    0.076s
++ok      github.com/schollz/croc/v11/src/croc    42.860s
++ok      github.com/schollz/croc/v11/src/crypt   0.596s
++ok      github.com/schollz/croc/v11/src/diskusage   0.020s
++ok      github.com/schollz/croc/v11/src/install 0.737s
++ok      github.com/schollz/croc/v11/src/logger  0.016s
++ok      github.com/schollz/croc/v11/src/message 0.010s
++ok      github.com/schollz/croc/v11/src/mnemonicode 0.004s
++ok      github.com/schollz/croc/v11/src/models  0.008s
++ok      github.com/schollz/croc/v11/src/multirelay  0.041s
++ok      github.com/schollz/croc/v11/src/pakekey 0.155s
++ok      github.com/schollz/croc/v11/src/publicrelay 0.034s
++ok      github.com/schollz/croc/v11/src/receivefs   0.032s
++ok      github.com/schollz/croc/v11/src/redact  0.014s
++?       github.com/schollz/croc/v11/src/sshshare    [no test files]
++ok      github.com/schollz/croc/v11/src/store   2.512s
++ok      github.com/schollz/croc/v11/src/storeclient 0.139s
++ok      github.com/schollz/croc/v11/src/storecrypto 0.015s
++ok      github.com/schollz/croc/v11/src/tailcattransport    0.013s
++ok      github.com/schollz/croc/v11/src/tcp 6.128s
++ok      github.com/schollz/croc/v11/src/termui  0.037s
++ok      github.com/schollz/croc/v11/src/utils   4.130s
++?       github.com/schollz/croc/v11/src/version [no test files]
++ok      github.com/schollz/croc/v11/src/webassets   0.003s
++ok      github.com/schollz/croc/v11/src/webcli  0.009s
++ok      github.com/schollz/croc/v11/src/webrelay    0.015s
+diff --git a/source/docs/usability/test-results/full-regression.log b/source/docs/usability/test-results/full-regression.log
+new file mode 100644
+index 0000000..e6b9265
+--- /dev/null
++++ b/source/docs/usability/test-results/full-regression.log
+@@ -0,0 +1,115 @@
++go: downloading github.com/coder/websocket v1.8.15
++go: downloading go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
++go: downloading github.com/fxamacker/cbor/v2 v2.10.0
++go: downloading gvisor.dev/gvisor v0.0.0-20261112101947-136968485ee1
++go: downloading github.com/google/go-cmp v0.7.0
++go: downloading github.com/godbus/dbus/v5 v5.2.4
++go: downloading github.com/gaissmai/bart v0.30.0
++go: downloading github.com/tailscale/wireguard-go v0.0.0-20261106233718-9e0ab45c16ca
++go: downloading github.com/jsimonetti/rtnetlink v1.4.2
++go: downloading github.com/mdlayher/netlink v1.11.2
++go: downloading github.com/hdevalence/ed25519consensus v0.2.0
++go: downloading github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8
++go: downloading github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f
++go: downloading github.com/mdlayher/socket v0.8.0
++go: downloading github.com/x448/float16 v0.8.4
++go: downloading github.com/google/btree v1.1.3
++go: downloading github.com/axiomhq/hyperloglog v0.3.0
++go: downloading github.com/go4org/hashtriemap v0.0.0-20260925222741-44e5305f85d9
++go: downloading github.com/djherbis/times v1.6.0
++go: downloading github.com/tailscale/xnet v0.0.0-20240729143630-8497ac4dab2e
++go: downloading github.com/pires/go-proxyproto v0.16.0
++go: downloading github.com/creachadair/msync v0.10.1
++go: downloading github.com/mitchellh/go-ps v1.0.0
++go: downloading github.com/klauspost/compress v1.20.4
++go: downloading golang.org/x/sync v0.25.0
++go: downloading github.com/jellydator/ttlcache/v3 v3.4.1
++go: downloading github.com/dgryski/go-metro v0.0.0-20261008173524-5059e0b1da03
++go: downloading github.com/kamstrup/intmap v0.5.2
++go: downloading github.com/mdlayher/genetlink v1.4.0
++go: downloading github.com/illarion/gonotify/v3 v3.0.2
++go: downloading github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea
++go: downloading github.com/mdlayher/sdnotify v1.0.0
++go: downloading github.com/insomniacslk/dhcp v0.0.0-20261014062924-c6bb46ad3f3a
++go: downloading github.com/google/go-tpm v0.9.8
++go: downloading github.com/kortschak/wol v0.0.0-20200729010619-da482cc4850a
++go: downloading github.com/aws/aws-sdk-go-v2 v1.48.0
++go: downloading github.com/aws/aws-sdk-go-v2/config v1.33.18
++go: downloading github.com/aws/aws-sdk-go-v2/service/ssm v1.82.1
++go: downloading github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc
++go: downloading github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7
++go: downloading github.com/safchain/ethtool v0.7.0
++go: downloading github.com/pkg/sftp v1.13.12
++go: downloading github.com/tailscale/gliderssh v0.3.4-0.20261026144310-31f7cf365d3a
++go: downloading github.com/u-root/u-root v0.16.0
++go: downloading github.com/huin/goupnp v1.3.1
++go: downloading github.com/digitalocean/go-smbios v0.0.0-20180907143718-390a4f403a8e
++go: downloading github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701
++go: downloading github.com/coreos/go-iptables v0.8.0
++go: downloading github.com/google/nftables v0.3.0
++go: downloading github.com/aws/smithy-go v1.28.9
++go: downloading github.com/aws/aws-sdk-go-v2/credentials v1.21.0
++go: downloading github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.9
++go: downloading github.com/aws/aws-sdk-go-v2/service/signin v1.13.1
++go: downloading github.com/aws/aws-sdk-go-v2/service/sso v1.39.5
++go: downloading github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.5
++go: downloading github.com/aws/aws-sdk-go-v2/service/sts v1.52.0
++go: downloading github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.12
++go: downloading github.com/vishvananda/netns v0.0.5
++go: downloading github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be
++go: downloading github.com/kr/fs v0.1.0
++go: downloading github.com/pierrec/lz4/v4 v4.1.33
++go: downloading github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.12
++go: downloading github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.12
++go: downloading github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.25
++go: downloading github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.12
++ok      github.com/schollz/croc/v11 0.139s
++ok      github.com/schollz/croc/v11/cmd/croc-update 0.032s
++?       github.com/schollz/croc/v11/cmd/croc-web    [no test files]
++ok      github.com/schollz/croc/v11/internal/cli    0.040s
++ok      github.com/schollz/croc/v11/internal/sshclient  0.067s
++--- FAIL: TestHalfClose (0.01s)
++    tailcat_test.go:145: DERP httpsrv listener: 127.0.0.1:40095
++    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
++    tailcat_test.go:190: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
++    stuntest.go:65: STUN server shutdown
++--- FAIL: TestTailcat (0.01s)
++    tailcat_test.go:63: DERP httpsrv listener: 127.0.0.1:39031
++    tailcat_test.go:64: DERPMap: {"Regions":{"1":{"RegionID":1,"RegionCode":"test","RegionName":"","Nodes":[{"Name":"t1","RegionID":1,"HostName":"127.0.0.1","IPv4":"127.0.0.1","IPv6":"none","STUNPort":59912,"DERPPort":39031,"InsecureForTests":true,"STUNTestIP":"127.0.0.1"}]}}}
++    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
++    tailcat_test.go:97: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
++    stuntest.go:65: STUN server shutdown
++FAIL
++FAIL    github.com/schollz/croc/v11/internal/tailcat    0.045s
++ok      github.com/schollz/croc/v11/internal/update 5.336s
++ok      github.com/schollz/croc/v11/src/bundle  0.011s
++ok      github.com/schollz/croc/v11/src/cli 0.981s
++ok      github.com/schollz/croc/v11/src/codephrase  0.008s
++ok      github.com/schollz/croc/v11/src/comm    0.717s
++ok      github.com/schollz/croc/v11/src/compress    0.054s
++ok      github.com/schollz/croc/v11/src/croc    42.556s
++ok      github.com/schollz/croc/v11/src/crypt   0.602s
++ok      github.com/schollz/croc/v11/src/diskusage   0.006s
++ok      github.com/schollz/croc/v11/src/install 0.703s
++ok      github.com/schollz/croc/v11/src/logger  0.013s
++ok      github.com/schollz/croc/v11/src/message 0.009s
++ok      github.com/schollz/croc/v11/src/mnemonicode 0.004s
++ok      github.com/schollz/croc/v11/src/models  0.022s
++ok      github.com/schollz/croc/v11/src/multirelay  0.026s
++ok      github.com/schollz/croc/v11/src/pakekey 0.050s
++ok      github.com/schollz/croc/v11/src/publicrelay 0.032s
++ok      github.com/schollz/croc/v11/src/receivefs   0.047s
++ok      github.com/schollz/croc/v11/src/redact  0.004s
++?       github.com/schollz/croc/v11/src/sshshare    [no test files]
++ok      github.com/schollz/croc/v11/src/store   2.421s
++ok      github.com/schollz/croc/v11/src/storeclient 0.108s
++ok      github.com/schollz/croc/v11/src/storecrypto 0.014s
++ok      github.com/schollz/croc/v11/src/tailcattransport    0.008s
++ok      github.com/schollz/croc/v11/src/tcp 5.613s
++ok      github.com/schollz/croc/v11/src/termui  0.011s
++ok      github.com/schollz/croc/v11/src/utils   4.959s
++?       github.com/schollz/croc/v11/src/version [no test files]
++ok      github.com/schollz/croc/v11/src/webassets   0.004s
++ok      github.com/schollz/croc/v11/src/webcli  0.016s
++ok      github.com/schollz/croc/v11/src/webrelay    0.025s
++FAIL
+diff --git a/source/docs/usability/test-results/race-focused-final.log b/source/docs/usability/test-results/race-focused-final.log
+new file mode 100644
+index 0000000..83a5873
+--- /dev/null
++++ b/source/docs/usability/test-results/race-focused-final.log
+@@ -0,0 +1,3 @@
++ok      github.com/schollz/croc/v11/src/multirelay  1.046s
++ok      github.com/schollz/croc/v11/src/croc    13.803s
++ok      github.com/schollz/croc/v11/src/cli 1.726s
+diff --git a/source/src/cli/cli.go b/source/src/cli/cli.go
+index 69dab41..e7cba3d 100644
+--- a/source/src/cli/cli.go
++++ b/source/src/cli/cli.go
+@@ -145,8 +145,8 @@ func newApp() *cli.App {
+ 		{
+ 			Name:        "update",
+ 			Aliases:     []string{"upgrade"},
+-			Usage:       "prepare croc-update to install the latest croc release",
+-			Description: "install or update the adjacent croc-update utility, then print the command to update croc; package-managed installs use their package manager",
++			Usage:       "check upstream release information; fork updates are manual",
++			Description: "update this fork by downloading its rebuilt executable from the maintainer; the upstream croc-update installer is disabled",
+ 			Flags: []cli.Flag{
+ 				&cli.BoolFlag{Name: "check", Usage: "check for a newer release without installing it"},
+ 				&cli.BoolFlag{Name: "yes", Usage: "install the updater without confirmation (OS authentication may still be required)"},
+@@ -192,6 +192,7 @@ func newApp() *cli.App {
+ 		},
+ 	}
+ 	app.Flags = []cli.Flag{
++		&cli.BoolFlag{Name: "single-relay", Usage: "explicitly use legacy Croc mode instead of the built-in relay pair"},
+ 		&cli.StringFlag{Name: "multirelay-config", Usage: "path to ordered two-relay YAML configuration", EnvVars: []string{"CROC_MULTIRELAY_CONFIG"}},
+ 		&cli.BoolFlag{Name: "internal-dns", Usage: "use a built-in DNS stub resolver rather than the host operating system"},
+ 		&cli.BoolFlag{Name: "classic", Usage: "toggle between the classic mode (insecure due to local attack vector) and new mode (secure)"},
+@@ -209,7 +210,7 @@ func newApp() *cli.App {
+ 		&cli.BoolFlag{Name: "quiet", Usage: "disable all output"},
+ 		&cli.BoolFlag{Name: "disable-clipboard", Usage: "disable copy to clipboard"},
+ 		&cli.BoolFlag{Name: "extended-clipboard", Usage: "copy full command with secret as env variable to clipboard"},
+-		&cli.BoolFlag{Name: "no-update-check", Usage: "skip the update check on send and receive", EnvVars: []string{"CROC_NO_UPDATE_CHECK"}},
++		&cli.BoolFlag{Name: "no-update-check", Value: true, Usage: "skip upstream update notices (default); false explicitly opts in", EnvVars: []string{"CROC_NO_UPDATE_CHECK"}},
+ 		&cli.StringFlag{Name: "revoke", Usage: "revoke a stored transfer using its local sender receipt"},
+ 		&cli.StringFlag{Name: "multicast", Value: "239.255.255.250", Usage: "multicast address to use for local discovery"},
+ 		&cli.StringFlag{Name: "curve", Value: "p256", Usage: "choose an encryption curve (" + strings.Join(pake.AvailableCurves(), ", ") + ")"},
+@@ -703,22 +704,6 @@ func send(c *cli.Context) (err error) {
+ 		}
+ 		applyRememberedSendOptions(c, &crocOptions, rememberedOptions)
+ 	}
+-	multiEnabled, err := configureMultiRelay(c, &crocOptions)
+-	if err != nil {
+-		return err
+-	}
+-	downgradedTransport, err := resolveSendTransport(&crocOptions)
+-	if err != nil {
+-		return err
+-	}
+-	if crocOptions.OnlyLocal && crocOptions.Transport != croc.TransportAuto {
+-		return errors.New("--transport must be auto for local-only transfers")
+-	}
+-	if crocOptions.ShowQrCode && crocOptions.Transport == croc.TransportDERP {
+-		return errors.New("--transport derp cannot be combined with --qrcode")
+-	}
+-	writeTailcatRelayFallbackWarning(os.Stderr, crocOptions.Quiet, downgradedTransport)
+-	publicRelayMode := !multiEnabled && usesPublicRelay(c, crocOptions)
+ 
+ 	var fnames []string
+ 	stdinIsPipe := false
+@@ -758,6 +743,23 @@ func send(c *cli.Context) (err error) {
+ 		return errors.New("must specify file: croc send [filename(s) or folder]")
+ 	}
+ 
++	multiEnabled, err := configureMultiRelay(c, &crocOptions)
++	if err != nil {
++		return err
++	}
++	downgradedTransport, err := resolveSendTransport(&crocOptions)
++	if err != nil {
++		return err
++	}
++	if crocOptions.OnlyLocal && crocOptions.Transport != croc.TransportAuto {
++		return errors.New("--transport must be auto for local-only transfers")
++	}
++	if crocOptions.ShowQrCode && crocOptions.Transport == croc.TransportDERP {
++		return errors.New("--transport derp cannot be combined with --qrcode")
++	}
++	writeTailcatRelayFallbackWarning(os.Stderr, crocOptions.Quiet, downgradedTransport)
++	publicRelayMode := !multiEnabled && usesPublicRelay(c, crocOptions)
++
+ 	classicInsecureMode := utils.Exists(getClassicConfigFile(true))
+ 	envSecret := os.Getenv("CROC_SECRET")
+ 	crocOptions.SharedSecret = resolveSendSharedSecret(crocOptions.SharedSecret, envSecret)
+diff --git a/source/src/cli/defaults_test.go b/source/src/cli/defaults_test.go
+new file mode 100644
+index 0000000..4fc5705
+--- /dev/null
++++ b/source/src/cli/defaults_test.go
+@@ -0,0 +1,268 @@
++package cli
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"errors"
++	"io"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	framework "github.com/schollz/croc/v11/internal/cli"
++	"github.com/schollz/croc/v11/src/croc"
++	"github.com/schollz/croc/v11/src/models"
++)
++
++func isolateDefaultCLI(t *testing.T) {
++	t.Helper()
++	t.Setenv("CROC_CONFIG_DIR", t.TempDir())
++	for _, key := range []string{"CROC_MULTIRELAY_CONFIG", "CROC_REMOTE_RELAY_PASS", "CROC_RELAY", "CROC_RELAY6", "CROC_STORE_TOKEN", "CROC_SECRET", "CROC_PASS"} {
++		t.Setenv(key, "")
++	}
++}
++
++func TestMultiRelayDefaultSelection(t *testing.T) {
++	isolateDefaultCLI(t)
++	custom := filepath.Join(t.TempDir(), "custom.yaml")
++	data, err := os.ReadFile("../../examples/multirelay/relays.yaml")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(custom, data, 0600); err != nil {
++		t.Fatal(err)
++	}
++	for _, test := range []struct {
++		name           string
++		args           []string
++		env, installed bool
++		multi, builtin bool
++		wantErr        bool
++	}{
++		{name: "receive", args: []string{"croc"}, multi: true, builtin: true},
++		{name: "send", args: []string{"croc", "send"}, multi: true, builtin: true},
++		{name: "custom flag", args: []string{"croc", "--multirelay-config", custom, "send"}, multi: true},
++		{name: "custom env", args: []string{"croc"}, env: true, multi: true},
++		{name: "installed", args: []string{"croc"}, installed: true, multi: true},
++		{name: "legacy", args: []string{"croc", "--single-relay"}},
++		{name: "legacy installed", args: []string{"croc", "--single-relay"}, installed: true},
++		{name: "legacy conflict", args: []string{"croc", "--single-relay", "--multirelay-config", custom}, wantErr: true},
++		{name: "relay", args: []string{"croc", "--relay", "127.0.0.1:1", "send"}},
++		{name: "ipv6", args: []string{"croc", "--relay6", "[::1]:1"}},
++		{name: "local", args: []string{"croc", "--local"}},
++		{name: "ip", args: []string{"croc", "--ip", "127.0.0.1:1"}},
++		{name: "no-multi", args: []string{"croc", "send", "--no-multi"}},
++		{name: "qr", args: []string{"croc", "send", "--qrcode"}},
++		{name: "derp", args: []string{"croc", "send", "--transport", "derp"}},
++		{name: "missing custom", args: []string{"croc", "--multirelay-config", custom + "-missing"}, wantErr: true},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			t.Setenv("CROC_MULTIRELAY_CONFIG", "")
++			if test.env {
++				t.Setenv("CROC_MULTIRELAY_CONFIG", custom)
++			}
++			dir := t.TempDir()
++			t.Setenv("CROC_CONFIG_DIR", dir)
++			if test.installed {
++				if err := os.WriteFile(filepath.Join(dir, "multirelay.yaml"), data, 0600); err != nil {
++					t.Fatal(err)
++				}
++			}
++			calls := 0
++			action := func(c *framework.Context) error {
++				mode := croc.TransportAuto
++				if c.String("transport") != "" {
++					mode, _ = croc.ParseTransportMode(c.String("transport"))
++				}
++				options := croc.Options{IsSender: c.Command != nil && c.Command.Name == "send", Transport: mode, OnlyLocal: c.Bool("local"), IP: c.String("ip"), NoMultiplexing: c.Bool("no-multi"), ShowQrCode: c.Bool("qrcode"), RelayPassword: "old-remembered-credential"}
++				enabled, err := configureMultiRelayWithPrompt(c, &options, func(context.Context) (string, error) { calls++; return "prompt-test-credential", nil })
++				if (err != nil) != test.wantErr {
++					t.Fatalf("selection error = %v", err)
++				}
++				if enabled != test.multi || (options.MultiRelayPool != nil) != test.builtin {
++					t.Fatal("incorrect mode")
++				}
++				if err != nil {
++					return nil
++				}
++				if test.builtin {
++					if options.MultiRelayConfig != "" || options.RelayAddress != "34.1.133.44:19009" || options.RelayAddress6 != "" || options.PublicRelay || !options.DisableLocal || options.RelayPassword != models.DEFAULT_PASSPHRASE {
++						t.Fatal("built-in mode did not suppress legacy discovery")
++					}
++					for _, relay := range options.MultiRelayPool.Pairs[0].Relays {
++						value, err := relay.Password("")
++						if err != nil || value != "prompt-test-credential" {
++							t.Fatal("not shared")
++						}
++					}
++					serialized, err := json.Marshal(options)
++					if err != nil || strings.Contains(string(serialized), "prompt-test-credential") {
++						t.Fatal("credential remembered")
++					}
++				}
++				if !test.multi && c.Bool("single-relay") && !options.DisableMultiRelay {
++					t.Fatal("legacy mode can reactivate installed config")
++				}
++				return nil
++			}
++			app := newApp()
++			app.Action = action
++			for _, command := range app.Commands {
++				if command.Name == "send" {
++					command.Action = action
++				}
++			}
++			if err := app.Run(test.args); err != nil {
++				t.Fatal(err)
++			}
++			if (calls == 1) != test.builtin {
++				t.Fatal("unexpected password prompt count", calls)
++			}
++		})
++	}
++}
++
++func TestMultiRelayDefaultPasswordResolution(t *testing.T) {
++	for _, test := range []struct {
++		name, env, entered string
++		promptErr          error
++		wantErr            bool
++		calls              int
++	}{
++		{name: "environment", env: "env-credential"},
++		{name: "prompt", entered: "entered-credential", calls: 1},
++		{name: "empty", calls: 1, wantErr: true},
++		{name: "cancel", promptErr: context.Canceled, calls: 1, wantErr: true},
++		{name: "input error", promptErr: io.ErrUnexpectedEOF, calls: 1, wantErr: true},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			calls := 0
++			got, err := resolveRelayPassword(context.Background(), func(key string) string {
++				if key != remoteRelayPasswordEnv {
++					t.Fatal(key)
++				}
++				return test.env
++			}, func(context.Context) (string, error) { calls++; return test.entered, test.promptErr })
++			if (err != nil) != test.wantErr || calls != test.calls {
++				t.Fatal("incorrect resolution", err, calls)
++			}
++			if !test.wantErr {
++				want := test.env
++				if want == "" {
++					want = test.entered
++				}
++				if got != want {
++					t.Fatal("wrong credential")
++				}
++			}
++			if test.promptErr != nil && !errors.Is(err, test.promptErr) {
++				t.Fatal("input error lost")
++			}
++		})
++	}
++	ctx, cancel := context.WithCancel(context.Background())
++	cancel()
++	if _, err := resolveRelayPassword(ctx, func(string) string { return "env" }, func(context.Context) (string, error) { t.Fatal("prompt after cancel"); return "", nil }); !errors.Is(err, context.Canceled) {
++		t.Fatal(err)
++	}
++}
++
++func TestMultiRelayDefaultNonInteractive(t *testing.T) {
++	isolateDefaultCLI(t)
++	input, err := os.CreateTemp(t.TempDir(), "input")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer input.Close()
++	old := os.Stdin
++	os.Stdin = input
++	defer func() { os.Stdin = old }()
++	file := filepath.Join(t.TempDir(), "payload.bin")
++	if err := os.WriteFile(file, make([]byte, 65537), 0600); err != nil {
++		t.Fatal(err)
++	}
++	for _, args := range [][]string{{"croc"}, {"croc", "--ignore-stdin", "send", file}} {
++		err := newApp().Run(args)
++		if err == nil || !strings.Contains(err.Error(), "CROC_REMOTE_RELAY_PASS") || !strings.Contains(err.Error(), "interactive terminal") {
++			t.Fatalf("missing actionable error: %v", err)
++		}
++	}
++}
++
++func TestMultiRelayUnrelatedCommandsDoNotPrompt(t *testing.T) {
++	isolateDefaultCLI(t)
++	t.Setenv("CROC_MULTIRELAY_CONFIG", filepath.Join(t.TempDir(), "does-not-exist"))
++	for _, args := range [][]string{{"croc", "--help"}, {"croc", "--version"}, {"croc", "send", "--help"}, {"croc", "relay", "--help"}, {"croc", "update", "--help"}, {"croc", "generate-fish-completion"}, {"croc", "relay", "--max-rooms-open", "0"}, {"croc", "update"}, {"croc", "upgrade"}} {
++		app := newApp()
++		var output bytes.Buffer
++		app.Writer = &output
++		app.ErrWriter = &output
++		err := app.Run(args)
++		if err != nil && (strings.Contains(err.Error(), "password") || strings.Contains(err.Error(), "multirelay config")) {
++			t.Fatalf("unrelated operation activated client: %v", err)
++		}
++		if strings.Contains(output.String(), "Relay access password") {
++			t.Fatal("unexpected prompt")
++		}
++		if args[len(args)-1] == "update" || args[len(args)-1] == "upgrade" {
++			if err == nil || !strings.Contains(err.Error(), "installation is disabled") {
++				t.Fatal("upstream updater allowed")
++			}
++		}
++	}
++}
++
++func TestMultiRelayCustomFlagBeatsEnvironmentAndRememberOmitsPassword(t *testing.T) {
++	isolateDefaultCLI(t)
++	custom := filepath.Join(t.TempDir(), "custom.yaml")
++	data, err := os.ReadFile("../../examples/multirelay/relays.yaml")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(custom, data, 0600); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("CROC_MULTIRELAY_CONFIG", custom+"-missing")
++	app := newApp()
++	app.Action = func(c *framework.Context) error {
++		options := croc.Options{Transport: croc.TransportAuto}
++		enabled, err := configureMultiRelayWithPrompt(c, &options, func(context.Context) (string, error) {
++			t.Fatal("custom configuration requested built-in password")
++			return "", nil
++		})
++		if err != nil || !enabled || options.MultiRelayConfig != custom || options.MultiRelayPool != nil {
++			t.Fatal("flag did not override environment", err)
++		}
++		return nil
++	}
++	if err := app.Run([]string{"croc", "--multirelay-config", custom}); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("CROC_MULTIRELAY_CONFIG", "")
++	app = newApp()
++	for _, command := range app.Commands {
++		if command.Name == "send" {
++			command.Action = func(c *framework.Context) error {
++				options := croc.Options{Transport: croc.TransportAuto, RelayPassword: "previously-remembered-private-password"}
++				enabled, err := configureMultiRelayWithPrompt(c, &options, func(context.Context) (string, error) { return "new-private-runtime-password", nil })
++				if err != nil || !enabled {
++					t.Fatal(err)
++				}
++				saveConfig(c, options)
++				data, err := os.ReadFile(getSendConfigFile(false))
++				if err != nil {
++					t.Fatal(err)
++				}
++				if bytes.Contains(data, []byte("private-")) || bytes.Contains(data, []byte("MultiRelayPool")) {
++					t.Fatal("private credential persisted")
++				}
++				return nil
++			}
++		}
++	}
++	if err := app.Run([]string{"croc", "--remember", "send"}); err != nil {
++		t.Fatal(err)
++	}
++}
+diff --git a/source/src/cli/multirelay.go b/source/src/cli/multirelay.go
+index d43ca37..41a8ffd 100644
+--- a/source/src/cli/multirelay.go
++++ b/source/src/cli/multirelay.go
+@@ -1,25 +1,61 @@
+ package cli
+ 
+ import (
++	"context"
+ 	"errors"
++	"fmt"
+ 	"os"
+ 	"path/filepath"
+ 
+ 	"github.com/schollz/croc/v11/internal/cli"
+ 	"github.com/schollz/croc/v11/src/croc"
++	"github.com/schollz/croc/v11/src/models"
+ 	"github.com/schollz/croc/v11/src/multirelay"
+ )
+ 
+ // Select the configured pool before CLI public-relay discovery. New validates
+ // it again and owns the authenticated configuration used for the transfer.
+ func configureMultiRelay(c *cli.Context, options *croc.Options) (bool, error) {
++	return configureMultiRelayWithPrompt(c, options, promptRelayPassword)
++}
++
++func configureMultiRelayWithPrompt(c *cli.Context, options *croc.Options, prompt func(context.Context) (string, error)) (bool, error) {
+ 	selected := c.String("multirelay-config")
++	if c.Bool("single-relay") {
++		if selected != "" || os.Getenv("CROC_MULTIRELAY_CONFIG") != "" {
++			return false, errors.New("--single-relay cannot be combined with an explicit multirelay configuration")
++		}
++		options.DisableMultiRelay = true
++		return false, nil
++	}
+ 	config, err := multirelay.LoadSelected(selected)
+ 	if err != nil {
+ 		return false, err
+ 	}
+ 	if config == nil {
+-		return false, nil
++		// Existing explicit routing/mode options retain their legacy meaning.
++		// --relay alone must still select an intentional single-relay operation.
++		if (c.IsSet("relay") && c.String("relay") != "") || (c.IsSet("relay6") && c.String("relay6") != "") || options.OnlyLocal || options.IP != "" || options.NoMultiplexing || options.ShowQrCode || options.Transport == croc.TransportDERP ||
++			(options.RelayAddress != "" && options.RelayAddress != models.DEFAULT_RELAY) ||
++			(options.RelayAddress6 != "" && options.RelayAddress6 != models.DEFAULT_RELAY6) {
++			return false, nil
++		}
++		config, err = multirelay.Builtin()
++		if err != nil {
++			return false, fmt.Errorf("built-in multirelay configuration: %w", err)
++		}
++		password, err := resolveRelayPassword(c.Context, os.Getenv, prompt)
++		if err != nil {
++			return false, err
++		}
++		config, err = config.WithSharedPassword(password)
++		if err != nil {
++			return false, err
++		}
++		options.MultiRelayPool = config
++		// The credential lives only in the pool, never in remembered options or
++		// the legacy receiver command printed by upstream Croc.
++		options.RelayPassword = models.DEFAULT_PASSPHRASE
+ 	}
+ 	if options.Transport == croc.TransportDERP {
+ 		return false, errors.New("multirelay cannot use --transport derp")
+@@ -27,15 +63,17 @@ func configureMultiRelay(c *cli.Context, options *croc.Options) (bool, error) {
+ 	if selected == "" {
+ 		selected = os.Getenv("CROC_MULTIRELAY_CONFIG")
+ 	}
+-	if selected == "" {
++	if selected == "" && options.MultiRelayPool == nil {
+ 		selected, err = multirelay.DefaultPath()
+ 		if err != nil {
+ 			return false, err
+ 		}
+ 	}
+-	selected, err = filepath.Abs(selected)
+-	if err != nil {
+-		return false, err
++	if selected != "" {
++		selected, err = filepath.Abs(selected)
++		if err != nil {
++			return false, err
++		}
+ 	}
+ 	options.MultiRelayConfig = selected
+ 	options.RelayAddress = config.Pairs[0].Relays[0].ControlAddress()
+diff --git a/source/src/cli/relay_password.go b/source/src/cli/relay_password.go
+new file mode 100644
+index 0000000..234cf3f
+--- /dev/null
++++ b/source/src/cli/relay_password.go
+@@ -0,0 +1,91 @@
++package cli
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++
++	"golang.org/x/term"
++)
++
++const remoteRelayPasswordEnv = "CROC_REMOTE_RELAY_PASS"
++
++func resolveRelayPassword(ctx context.Context, getenv func(string) string, prompt func(context.Context) (string, error)) (string, error) {
++	if err := ctx.Err(); err != nil {
++		return "", err
++	}
++	if password := getenv(remoteRelayPasswordEnv); password != "" {
++		return password, nil
++	}
++	password, err := prompt(ctx)
++	if err != nil {
++		return "", err
++	}
++	if err := ctx.Err(); err != nil {
++		return "", err
++	}
++	if password == "" {
++		return "", errors.New("relay password must not be empty; enter the private relay access password, not the transfer code")
++	}
++	return password, nil
++}
++
++func promptRelayPassword(ctx context.Context) (string, error) {
++	if os.Stdin == nil || !term.IsTerminal(int(os.Stdin.Fd())) {
++		return "", errors.New("relay password required: run croc in an interactive terminal, or provide CROC_REMOTE_RELAY_PASS for automation")
++	}
++	return readRelayPassword(ctx, os.Stdin, os.Stderr)
++}
++
++// MakeRaw happens before starting the blocking read, so cancellation can always
++// restore the original console state, including echo, before returning. The
++// existing x/term line editor handles hidden input, backspace, EOF and Ctrl-C on
++// native Windows and Unix. Like utils.GetInputContext, a canceled CLI may leave
++// one blocked reader until the process exits.
++func readRelayPassword(ctx context.Context, input *os.File, output io.Writer) (password string, err error) {
++	if err := ctx.Err(); err != nil {
++		return "", err
++	}
++	fd := int(input.Fd())
++	state, err := term.MakeRaw(fd)
++	if err != nil {
++		return "", errors.New("could not prepare terminal for hidden relay password input")
++	}
++	defer func() {
++		if restoreErr := term.Restore(fd, state); restoreErr != nil {
++			password = ""
++			err = errors.New("could not restore terminal after relay password input")
++		}
++		fmt.Fprintln(output)
++	}()
++	if _, err := fmt.Fprint(output, "Relay access password (hidden): "); err != nil {
++		return "", errors.New("could not display relay password prompt")
++	}
++	terminal := term.NewTerminal(struct {
++		io.Reader
++		io.Writer
++	}{input, io.Discard}, "") // The hidden editor must never write input or race cancellation output.
++	type result struct {
++		password string
++		err      error
++	}
++	done := make(chan result, 1)
++	go func() {
++		value, err := terminal.ReadPassword("")
++		done <- result{value, err}
++	}()
++	select {
++	case <-ctx.Done():
++		return "", ctx.Err()
++	case read := <-done:
++		if err := ctx.Err(); err != nil {
++			return "", err
++		}
++		if read.err != nil {
++			return "", errors.New("relay password input canceled or closed; rerun croc to try again")
++		}
++		return read.password, nil
++	}
++}
+diff --git a/source/src/cli/relay_password_linux_test.go b/source/src/cli/relay_password_linux_test.go
+new file mode 100644
+index 0000000..3294d89
+--- /dev/null
++++ b/source/src/cli/relay_password_linux_test.go
+@@ -0,0 +1,109 @@
++package cli
++
++import (
++	"bytes"
++	"context"
++	"errors"
++	"reflect"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/creack/pty"
++	"golang.org/x/term"
++)
++
++type relayPromptOutput struct {
++	bytes.Buffer
++	once  sync.Once
++	ready chan struct{}
++}
++
++func (w *relayPromptOutput) Write(data []byte) (int, error) {
++	n, err := w.Buffer.Write(data)
++	if bytes.Contains(data, []byte("Relay access password")) {
++		w.once.Do(func() { close(w.ready) })
++	}
++	return n, err
++}
++
++func TestRelayPasswordTerminal(t *testing.T) {
++	for _, scenario := range []string{"password", "empty", "cancel key", "EOF", "context cancellation", "input error"} {
++		t.Run(scenario, func(t *testing.T) {
++			master, slave, err := pty.Open()
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer master.Close()
++			defer slave.Close()
++			before, err := term.GetState(int(slave.Fd()))
++			if err != nil {
++				t.Fatal(err)
++			}
++			ctx, cancel := context.WithCancel(context.Background())
++			defer cancel()
++			output := &relayPromptOutput{ready: make(chan struct{})}
++			type result struct {
++				value string
++				err   error
++			}
++			done := make(chan result, 1)
++			go func() { value, err := readRelayPassword(ctx, slave, output); done <- result{value, err} }()
++			select {
++			case <-output.ready:
++			case <-time.After(2 * time.Second):
++				t.Fatal("no prompt")
++			}
++			raw, err := term.GetState(int(slave.Fd()))
++			if err != nil || reflect.DeepEqual(raw, before) {
++				t.Fatal("hidden terminal mode not enabled")
++			}
++			switch scenario {
++			case "password":
++				_, err = master.Write([]byte("private-fixture-passworX\x7fd\r"))
++			case "empty":
++				_, err = master.Write([]byte("\r"))
++			case "cancel key":
++				_, err = master.Write([]byte{3})
++			case "EOF":
++				_, err = master.Write([]byte{4})
++			case "context cancellation":
++				cancel()
++			case "input error":
++				err = master.Close()
++			}
++			if err != nil {
++				t.Fatal(err)
++			}
++			select {
++			case got := <-done:
++				if scenario == "password" {
++					if got.err != nil || got.value != "private-fixture-password" {
++						t.Fatal("password read failed", got.err)
++					}
++				} else if scenario == "empty" {
++					if got.err != nil || got.value != "" {
++						t.Fatal("empty input")
++					}
++				} else if got.err == nil {
++					t.Fatal("input failure accepted")
++				}
++				if scenario == "context cancellation" && !errors.Is(got.err, context.Canceled) {
++					t.Fatal(got.err)
++				}
++			case <-time.After(2 * time.Second):
++				t.Fatal("password input did not finish")
++			}
++			if strings.Contains(output.String(), "private-fixture") {
++				t.Fatal("password echoed")
++			}
++			if scenario != "input error" {
++				after, err := term.GetState(int(slave.Fd()))
++				if err != nil || !reflect.DeepEqual(after, before) {
++					t.Fatal("terminal state not restored", err)
++				}
++			}
++		})
++	}
++}
+diff --git a/source/src/cli/update.go b/source/src/cli/update.go
+index be7fce8..5a9338a 100644
+--- a/source/src/cli/update.go
++++ b/source/src/cli/update.go
+@@ -10,6 +10,9 @@ import (
+ )
+ 
+ func updateCommand(c *internalcli.Context) error {
++	if !c.Bool("check") && !c.Bool("register-installer") {
++		return errors.New("upstream update installation is disabled for Multi-Relay Croc; download this fork's rebuilt executable from its maintainer")
++	}
+ 	if c.Bool("register-installer") {
+ 		target, err := update.Executable()
+ 		if err != nil {
+diff --git a/source/src/cli/updatecheck.go b/source/src/cli/updatecheck.go
+index 3b643c7..ca31bdf 100644
+--- a/source/src/cli/updatecheck.go
++++ b/source/src/cli/updatecheck.go
+@@ -244,10 +244,10 @@ func updateCheckDisabled(c *internalcli.Context, configFile string) bool {
+ 	}
+ 	b, err := os.ReadFile(configFile)
+ 	if err != nil {
+-		return false
++		return c.Bool("no-update-check")
+ 	}
+ 	var remembered croc.Options
+-	return json.Unmarshal(b, &remembered) == nil && remembered.NoUpdateCheck
++	return c.Bool("no-update-check") || (json.Unmarshal(b, &remembered) == nil && remembered.NoUpdateCheck)
+ }
+ 
+ func startTransferVersionCheck(c *internalcli.Context, configFile string) func() {
+@@ -288,7 +288,7 @@ func writeTransferVersionNotice(c *internalcli.Context, checker transferVersionC
+ 	if newerRelease(result.latestVersion, checker.currentVersion) {
+ 		_, _ = fmt.Fprintf(
+ 			writer,
+-			"A newer croc version is available: v%s (current: v%s).\nRun: croc update\n",
++			"A newer upstream Croc version is available: v%s (current: v%s).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
+ 			result.latestVersion,
+ 			checker.currentVersion,
+ 		)
+diff --git a/source/src/cli/updatecheck_test.go b/source/src/cli/updatecheck_test.go
+index c79ab4e..6fb8734 100644
+--- a/source/src/cli/updatecheck_test.go
++++ b/source/src/cli/updatecheck_test.go
+@@ -386,7 +386,7 @@ func TestTransferVersionNoticeIsDeferredAndHonorsQuiet(t *testing.T) {
+ 	}
+ 	latest := fmt.Sprintf("%d.0.0", current.major+1)
+ 	want := fmt.Sprintf(
+-		"A newer croc version is available: v%s (current: v%s).\nRun: croc update\n",
++		"A newer upstream Croc version is available: v%s (current: v%s).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
+ 		latest,
+ 		Version,
+ 	)
+@@ -446,7 +446,7 @@ func TestForcedTransferVersionCheckReportsBeforeTransfer(t *testing.T) {
+ 			name:       "newer",
+ 			statusCode: http.StatusOK,
+ 			body:       `{"tag_name":"v11.2.4"}`,
+-			want:       "A newer croc version is available: v11.2.4 (current: v11.2.3).\nRun: croc update\n",
++			want:       "A newer upstream Croc version is available: v11.2.4 (current: v11.2.3).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
+ 		},
+ 		{
+ 			name:       "unavailable",
+@@ -515,7 +515,7 @@ func TestFailedSendAndReceiveRunDeferredVersionNotice(t *testing.T) {
+ 			configDir := t.TempDir()
+ 			t.Setenv("CROC_CONFIG_DIR", configDir)
+ 			t.Setenv("CROC_DO_CHECK", "")
+-			t.Setenv("CROC_NO_UPDATE_CHECK", "")
++			t.Setenv("CROC_NO_UPDATE_CHECK", "0")
+ 			t.Setenv("CROC_STORE_TOKEN", test.storedToken)
+ 			if err := writeVersionCheckCache(filepath.Join(configDir, versionCheckCacheName), versionCheckCache{
+ 				CheckedAt:     time.Now(),
+@@ -559,7 +559,7 @@ func TestNoUpdateCheck(t *testing.T) {
+ 		storedToken string
+ 		wantCheck   bool
+ 	}{
+-		{name: "default", args: send, wantCheck: true},
++		{name: "default", args: send},
+ 		{name: "flag", args: []string{"croc", "--no-update-check", "--ignore-stdin", "send"}},
+ 		{name: "env", args: send, env: "1"},
+ 		{name: "remembered send", args: send, remembered: "send.json"},
+@@ -577,10 +577,9 @@ func TestNoUpdateCheck(t *testing.T) {
+ 		},
+ 		{name: "env false overrides remembered", args: send, env: "0", remembered: "send.json", wantCheck: true},
+ 		{
+-			name:       "remember ignores the stored value",
++			name:       "remember keeps distribution default",
+ 			args:       []string{"croc", "--remember", "--ignore-stdin", "send"},
+ 			remembered: "send.json",
+-			wantCheck:  true,
+ 		},
+ 		{name: "forced check beats remembered", args: send, doCheck: "1", remembered: "send.json", wantCheck: true},
+ 	} {
+diff --git a/source/src/croc/croc.go b/source/src/croc/croc.go
+index 83aa0f4..1bf816c 100644
+--- a/source/src/croc/croc.go
++++ b/source/src/croc/croc.go
+@@ -98,7 +98,11 @@ func Debug(debug bool) {
+ 
+ // Options specifies user specific options
+ type Options struct {
+-	MultiRelayConfig  string `json:"-"`
++	// MultiRelayPool is a validated in-memory pool supplied by the CLI.
++	// It may contain runtime credentials and must never be remembered on disk.
++	MultiRelayPool    *multirelay.Config `json:"-"`
++	DisableMultiRelay bool               `json:"-"`
++	MultiRelayConfig  string             `json:"-"`
+ 	IsSender          bool
+ 	SharedSecret      string
+ 	RoomName          string
+@@ -434,7 +438,13 @@ func newClient(ops Options, transport tailcatDataTransport) (c *Client, err erro
+ 
+ 	// setup basic info
+ 	c.Options = ops
+-	config, configErr := multirelay.LoadSelected(ops.MultiRelayConfig)
++	config := ops.MultiRelayPool
++	var configErr error
++	if ops.DisableMultiRelay {
++		config = nil
++	} else if config == nil || ops.MultiRelayConfig != "" {
++		config, configErr = multirelay.LoadSelected(ops.MultiRelayConfig)
++	}
+ 	if configErr != nil {
+ 		return nil, configErr
+ 	}
+diff --git a/source/src/croc/multirelay_defaults_test.go b/source/src/croc/multirelay_defaults_test.go
+new file mode 100644
+index 0000000..80285ef
+--- /dev/null
++++ b/source/src/croc/multirelay_defaults_test.go
+@@ -0,0 +1,133 @@
++package croc
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/schollz/croc/v11/src/multirelay"
++)
++
++func TestMultiRelayInMemoryConfiguration(t *testing.T) {
++	for _, wrong := range []bool{false, true} {
++		name := "authenticated transfer"
++		if wrong {
++			name = "incorrect password fails closed"
++		}
++		t.Run(name, func(t *testing.T) {
++			t.Setenv("CROC_REMOTE_RELAY_PASS", "environment-must-not-replace-runtime-password")
++			a, b := mrStartRelay(t, "relay-a"), mrStartRelay(t, "relay-b")
++			config, err := multirelay.Builtin()
++			if err != nil {
++				t.Fatal(err)
++			}
++			for lane, relay := range []*mrTestRelay{a, b} {
++				config.Pairs[0].Relays[lane].Address = relay.config.Address
++				config.Pairs[0].Relays[lane].ControlPort = relay.config.ControlPort
++				config.Pairs[0].Relays[lane].DataPort = relay.config.DataPort
++			}
++			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
++			defer cancel()
++			makeClient := func(sender bool) *Client {
++				credential := "multirelay-test"
++				if wrong && sender {
++					credential = "incorrect-runtime-password"
++				}
++				bound, err := config.WithSharedPassword(credential)
++				if err != nil {
++					t.Fatal(err)
++				}
++				client, err := NewCtx(ctx, Options{IsSender: sender, SharedSecret: "5-multirelay-test-secret", Curve: "p256", RelayPassword: "multirelay-test", MultiRelayPool: bound, OutDir: t.TempDir(), NoPrompt: true, NoCompress: true, DisableClipboard: true})
++				if err != nil {
++					t.Fatal(err)
++				}
++				client.multi.setupTimeout = 500 * time.Millisecond
++				client.multi.idleTimeout = time.Second
++				data, err := json.Marshal(client.Options)
++				if err != nil || strings.Contains(string(data), credential) && credential != "multirelay-test" {
++					t.Fatal("runtime credential serialized")
++				}
++				return client
++			}
++			sender, receiver := makeClient(true), makeClient(false)
++			_, sendErr, receiveErr := mrRun(t, sender, receiver, int(2*multiRelayChunk+7))
++			if wrong {
++				if sendErr == nil || receiveErr == nil || !errors.Is(sendErr, multirelay.ErrExhausted) {
++					t.Fatal("incorrect password did not fail closed", sendErr, receiveErr)
++				}
++				if strings.Contains(sendErr.Error(), "incorrect-runtime-password") {
++					t.Fatal("credential exposed in error")
++				}
++			} else if sendErr != nil || receiveErr != nil {
++				t.Fatal(sendErr, receiveErr)
++			}
++			if sender.multi == nil || receiver.multi == nil || sender.Options.PublicRelay || receiver.Options.PublicRelay {
++				t.Fatal("legacy fallback activated")
++			}
++		})
++	}
++}
++
++func TestMultiRelayInMemoryInvalidAndPrecedence(t *testing.T) {
++	options := Options{IsSender: true, SharedSecret: "5-multirelay-test-secret", Curve: "p256", MultiRelayPool: &multirelay.Config{Version: 99}}
++	if client, err := New(options); err == nil || client != nil {
++		t.Fatal("invalid pool silently fell back")
++	}
++	config, _ := multirelay.Builtin()
++	options.MultiRelayConfig = mrConfigPath(t, *config)
++	client, err := New(options)
++	if err != nil || client.multi == nil {
++		t.Fatal("explicit config did not override invalid memory pool", err)
++	}
++	options.MultiRelayConfig = ""
++	options.MultiRelayPool = config
++	t.Setenv("CROC_MULTIRELAY_CONFIG", mrConfigPath(t, multirelay.Config{Version: 99}))
++	options.DisableMultiRelay = true
++	client, err = New(options)
++	if err != nil || client.multi != nil {
++		t.Fatal("explicit legacy mode loaded multirelay", err)
++	}
++}
++
++func TestMultiRelayInMemoryUnreachableFailsClosed(t *testing.T) {
++	config, err := multirelay.Builtin()
++	if err != nil {
++		t.Fatal(err)
++	}
++	var listeners []net.Listener
++	for i := 0; i < 4; i++ {
++		listener, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		listeners = append(listeners, listener)
++	}
++	for lane := range config.Pairs[0].Relays {
++		relay := &config.Pairs[0].Relays[lane]
++		relay.Address = "127.0.0.1"
++		relay.ControlPort = listeners[2*lane].Addr().(*net.TCPAddr).Port
++		relay.DataPort = listeners[2*lane+1].Addr().(*net.TCPAddr).Port
++	}
++	for _, listener := range listeners {
++		listener.Close()
++	}
++	bound, err := config.WithSharedPassword("local-unreachable-test-password")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++	defer cancel()
++	client, err := NewCtx(ctx, Options{IsSender: true, SharedSecret: "5-multirelay-test-secret", Curve: "p256", MultiRelayPool: bound, DisableClipboard: true})
++	if err != nil {
++		t.Fatal(err)
++	}
++	client.multi.setupTimeout = time.Second
++	err = client.multiRelayTransfer()
++	if !errors.Is(err, multirelay.ErrExhausted) || client.multi == nil || client.Options.PublicRelay || !client.Options.DisableLocal {
++		t.Fatal("unreachable pool did not fail closed", err)
++	}
++}
+diff --git a/source/src/multirelay/config.go b/source/src/multirelay/config.go
+index a659572..32dc23a 100644
+--- a/source/src/multirelay/config.go
++++ b/source/src/multirelay/config.go
+@@ -23,9 +23,11 @@ import (
+ const Version = 1
+ const MaxConfigBytes = 1 << 20
+ 
+-// Relay identifies an isolated relay process. Passwords are read from the
+-// named environment variable, never from YAML or the canonical fingerprint.
++// Relay identifies an isolated relay process. Custom passwords come from the
++// named environment variable; the built-in pool can bind a runtime credential.
++// Neither source includes password values in YAML or the fingerprint.
+ type Relay struct {
++	password    *runtimePassword
+ 	ID          string `yaml:"id" json:"id"`
+ 	Address     string `yaml:"address" json:"address"`
+ 	ControlPort int    `yaml:"control_port" json:"control_port"`
+@@ -215,6 +217,9 @@ func (relay Relay) DataAddress() string {
+ 	return net.JoinHostPort(relay.Address, fmt.Sprint(relay.DataPort))
+ }
+ func (relay Relay) Password(fallback string) (string, error) {
++	if relay.password != nil {
++		return relay.password.value, nil
++	}
+ 	if relay.PasswordEnv == "" {
+ 		return fallback, nil
+ 	}
+diff --git a/source/src/multirelay/defaults.go b/source/src/multirelay/defaults.go
+new file mode 100644
+index 0000000..c16f0d0
+--- /dev/null
++++ b/source/src/multirelay/defaults.go
+@@ -0,0 +1,43 @@
++package multirelay
++
++import (
++	_ "embed"
++	"errors"
++	"strings"
++)
++
++//go:embed defaults.yaml
++var defaultYAML string
++
++// Builtin parses and validates the public defaults through the custom-config
++// loader. No credentials are included in the embedded resource.
++func Builtin() (*Config, error) {
++	config, err := Parse(strings.NewReader(defaultYAML))
++	if err != nil {
++		return nil, err
++	}
++	return &config, nil
++}
++
++// runtimePassword never serializes with a Relay and redacts formatted output.
++type runtimePassword struct{ value string }
++
++func (runtimePassword) String() string   { return "[redacted]" }
++func (runtimePassword) GoString() string { return "[redacted]" }
++
++// WithSharedPassword returns a private copy with an in-memory credential for
++// both lanes. Public configuration and its fingerprint remain unchanged.
++// Custom configurations continue to use their individual password_env values.
++func (config Config) WithSharedPassword(password string) (*Config, error) {
++	if password == "" {
++		return nil, errors.New("relay password must not be empty")
++	}
++	result := Config{Version: config.Version, Pairs: make([]Pair, len(config.Pairs))}
++	for i, pair := range config.Pairs {
++		result.Pairs[i] = Pair{ID: pair.ID, Relays: append([]Relay(nil), pair.Relays...)}
++		for j := range pair.Relays {
++			result.Pairs[i].Relays[j].password = &runtimePassword{value: password}
++		}
++	}
++	return &result, nil
++}
+diff --git a/source/src/multirelay/defaults.yaml b/source/src/multirelay/defaults.yaml
+new file mode 100644
+index 0000000..7f92d56
+--- /dev/null
++++ b/source/src/multirelay/defaults.yaml
+@@ -0,0 +1,14 @@
++version: 1
++pairs:
++  - id: primary
++    relays:
++      - id: relay-a
++        address: 34.1.133.44
++        control_port: 19009
++        data_port: 19010
++        password_env: CROC_REMOTE_RELAY_PASS
++      - id: relay-b
++        address: 35.213.33.213
++        control_port: 19009
++        data_port: 19010
++        password_env: CROC_REMOTE_RELAY_PASS
+diff --git a/source/src/multirelay/defaults_test.go b/source/src/multirelay/defaults_test.go
+new file mode 100644
+index 0000000..fa1dbaa
+--- /dev/null
++++ b/source/src/multirelay/defaults_test.go
+@@ -0,0 +1,76 @@
++package multirelay
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"strings"
++	"testing"
++)
++
++func TestBuiltinConfigurationAndCredentials(t *testing.T) {
++	config, err := Builtin()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if config.Version != 1 || len(config.Pairs) != 1 || config.Pairs[0].ID != "primary" {
++		t.Fatal("unexpected built-in pool")
++	}
++	for lane, want := range []struct{ id, address string }{{"relay-a", "34.1.133.44"}, {"relay-b", "35.213.33.213"}} {
++		relay := config.Pairs[0].Relays[lane]
++		if relay.ID != want.id || relay.Address != want.address || relay.ControlPort != 19009 || relay.DataPort != 19010 || relay.PasswordEnv != "CROC_REMOTE_RELAY_PASS" {
++			t.Fatal("incorrect relay order or schema", lane)
++		}
++	}
++	before, err := config.Fingerprint()
++	if err != nil {
++		t.Fatal(err)
++	}
++	secret := "unit-test-only-private-credential"
++	bound, err := config.WithSharedPassword(secret)
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("CROC_REMOTE_RELAY_PASS", "different-environment-credential")
++	resolved, err := bound.Resolve(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	after, err := resolved.Fingerprint()
++	if err != nil || before != after {
++		t.Fatal("credential changed strict matching", err)
++	}
++	for _, relay := range resolved.Pairs[0].Relays {
++		got, err := relay.Password("insecure-fallback")
++		if err != nil || got != secret {
++			t.Fatal("runtime credential was not preserved by Resolve")
++		}
++	}
++	original, err := config.Pairs[0].Relays[0].Password("")
++	if err != nil || original != "different-environment-credential" {
++		t.Fatal("original configuration mutated")
++	}
++	data, err := json.Marshal(bound)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, output := range []string{string(data), fmt.Sprintf("%v", bound), fmt.Sprintf("%+v", bound), fmt.Sprintf("%#v", bound), fmt.Sprintf("%+v", bound.Pairs[0].Relays[0])} {
++		if strings.Contains(output, secret) {
++			t.Fatal("runtime credential exposed")
++		}
++	}
++	if _, err := config.WithSharedPassword(""); err == nil {
++		t.Fatal("empty runtime password accepted")
++	}
++}
++
++func TestBuiltinInvalidFailsClosed(t *testing.T) {
++	original := defaultYAML
++	defer func() { defaultYAML = original }()
++	for _, bad := range []string{"version: 99\npairs: []", "not: valid", ""} {
++		defaultYAML = bad
++		if config, err := Builtin(); err == nil || config != nil {
++			t.Fatal("invalid embedded resource accepted")
++		}
++	}
++}

@@ -98,7 +98,11 @@ func Debug(debug bool) {
 
 // Options specifies user specific options
 type Options struct {
-	MultiRelayConfig  string `json:"-"`
+	// MultiRelayPool is a validated in-memory pool supplied by the CLI.
+	// It may contain runtime credentials and must never be remembered on disk.
+	MultiRelayPool    *multirelay.Config `json:"-"`
+	DisableMultiRelay bool               `json:"-"`
+	MultiRelayConfig  string             `json:"-"`
 	IsSender          bool
 	SharedSecret      string
 	RoomName          string
@@ -434,7 +438,13 @@ func newClient(ops Options, transport tailcatDataTransport) (c *Client, err erro
 
 	// setup basic info
 	c.Options = ops
-	config, configErr := multirelay.LoadSelected(ops.MultiRelayConfig)
+	config := ops.MultiRelayPool
+	var configErr error
+	if ops.DisableMultiRelay {
+		config = nil
+	} else if config == nil || ops.MultiRelayConfig != "" {
+		config, configErr = multirelay.LoadSelected(ops.MultiRelayConfig)
+	}
 	if configErr != nil {
 		return nil, configErr
 	}

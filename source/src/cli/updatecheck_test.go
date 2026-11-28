@@ -386,7 +386,7 @@ func TestTransferVersionNoticeIsDeferredAndHonorsQuiet(t *testing.T) {
 	}
 	latest := fmt.Sprintf("%d.0.0", current.major+1)
 	want := fmt.Sprintf(
-		"A newer croc version is available: v%s (current: v%s).\nRun: croc update\n",
+		"A newer upstream Croc version is available: v%s (current: v%s).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
 		latest,
 		Version,
 	)
@@ -446,7 +446,7 @@ func TestForcedTransferVersionCheckReportsBeforeTransfer(t *testing.T) {
 			name:       "newer",
 			statusCode: http.StatusOK,
 			body:       `{"tag_name":"v11.2.4"}`,
-			want:       "A newer croc version is available: v11.2.4 (current: v11.2.3).\nRun: croc update\n",
+			want:       "A newer upstream Croc version is available: v11.2.4 (current: v11.2.3).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
 		},
 		{
 			name:       "unavailable",
@@ -515,7 +515,7 @@ func TestFailedSendAndReceiveRunDeferredVersionNotice(t *testing.T) {
 			configDir := t.TempDir()
 			t.Setenv("CROC_CONFIG_DIR", configDir)
 			t.Setenv("CROC_DO_CHECK", "")
-			t.Setenv("CROC_NO_UPDATE_CHECK", "")
+			t.Setenv("CROC_NO_UPDATE_CHECK", "0")
 			t.Setenv("CROC_STORE_TOKEN", test.storedToken)
 			if err := writeVersionCheckCache(filepath.Join(configDir, versionCheckCacheName), versionCheckCache{
 				CheckedAt:     time.Now(),
@@ -559,7 +559,7 @@ func TestNoUpdateCheck(t *testing.T) {
 		storedToken string
 		wantCheck   bool
 	}{
-		{name: "default", args: send, wantCheck: true},
+		{name: "default", args: send},
 		{name: "flag", args: []string{"croc", "--no-update-check", "--ignore-stdin", "send"}},
 		{name: "env", args: send, env: "1"},
 		{name: "remembered send", args: send, remembered: "send.json"},
@@ -577,10 +577,9 @@ func TestNoUpdateCheck(t *testing.T) {
 		},
 		{name: "env false overrides remembered", args: send, env: "0", remembered: "send.json", wantCheck: true},
 		{
-			name:       "remember ignores the stored value",
+			name:       "remember keeps distribution default",
 			args:       []string{"croc", "--remember", "--ignore-stdin", "send"},
 			remembered: "send.json",
-			wantCheck:  true,
 		},
 		{name: "forced check beats remembered", args: send, doCheck: "1", remembered: "send.json", wantCheck: true},
 	} {

@@ -1,0 +1,14 @@
+--- FAIL: TestHalfClose (0.00s)
+    tailcat_test.go:145: DERP httpsrv listener: 127.0.0.1:45241
+    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
+    tailcat_test.go:190: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
+    stuntest.go:65: STUN server shutdown
+--- FAIL: TestTailcat (0.01s)
+    tailcat_test.go:63: DERP httpsrv listener: 127.0.0.1:42993
+    tailcat_test.go:64: DERPMap: {"Regions":{"1":{"RegionID":1,"RegionCode":"test","RegionName":"","Nodes":[{"Name":"t1","RegionID":1,"HostName":"127.0.0.1","IPv4":"127.0.0.1","IPv6":"none","STUNPort":51399,"DERPPort":42993,"InsecureForTests":true,"STUNTestIP":"127.0.0.1"}]}}}
+    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling
+    tailcat_test.go:97: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted
+    stuntest.go:65: STUN server shutdown
+FAIL
+FAIL    github.com/schollz/croc/v11/internal/tailcat    0.030s
+FAIL

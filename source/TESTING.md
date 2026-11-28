@@ -1,3 +1,15 @@
+# Usability update checks
+
+The single-executable update is based on branch `main`, commit `da674cd826c1c18409fab8240e524e34cb632be1`. Its current test results and exact exclusions are recorded in [USABILITY_IMPLEMENTATION.md](USABILITY_IMPLEMENTATION.md); manual Windows/Linux checks are in [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md). The results below describe the earlier protocol implementation and must not be read as validation of newly built executables.
+
+Focused checks for the new configuration, authentication and terminal behavior:
+
+```sh
+go test -race -tags croc_no_tailcat ./src/multirelay ./src/croc ./src/cli -run 'TestBuiltin|TestMultiRelay|TestRelayPasswordTerminal|TestNoUpdateCheck|TestFailedSendAndReceiveRunDeferredVersionNotice' -count=1
+```
+
+These use local relay fixtures, not live cloud credentials. Linux PTYs verify hidden password input, backspace, Ctrl-C, EOF, context cancellation and restoration of terminal state. The same source cross-compiles for native Windows, whose console behavior must be verified on Windows.
+
 # Kiểm thử
 
 Các lệnh dưới đây chạy từ root source với Go 1.27.3. Kết quả thực tế và log nằm trong `docs/multirelay/test-results/`. Log chỉ được bỏ ANSI và chuẩn hóa khoảng trắng để đọc và tạo patch.

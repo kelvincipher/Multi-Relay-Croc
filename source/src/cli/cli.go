@@ -145,8 +145,8 @@ func newApp() *cli.App {
 		{
 			Name:        "update",
 			Aliases:     []string{"upgrade"},
-			Usage:       "prepare croc-update to install the latest croc release",
-			Description: "install or update the adjacent croc-update utility, then print the command to update croc; package-managed installs use their package manager",
+			Usage:       "check upstream release information; fork updates are manual",
+			Description: "update this fork by downloading its rebuilt executable from the maintainer; the upstream croc-update installer is disabled",
 			Flags: []cli.Flag{
 				&cli.BoolFlag{Name: "check", Usage: "check for a newer release without installing it"},
 				&cli.BoolFlag{Name: "yes", Usage: "install the updater without confirmation (OS authentication may still be required)"},
@@ -192,6 +192,7 @@ func newApp() *cli.App {
 		},
 	}
 	app.Flags = []cli.Flag{
+		&cli.BoolFlag{Name: "single-relay", Usage: "explicitly use legacy Croc mode instead of the built-in relay pair"},
 		&cli.StringFlag{Name: "multirelay-config", Usage: "path to ordered two-relay YAML configuration", EnvVars: []string{"CROC_MULTIRELAY_CONFIG"}},
 		&cli.BoolFlag{Name: "internal-dns", Usage: "use a built-in DNS stub resolver rather than the host operating system"},
 		&cli.BoolFlag{Name: "classic", Usage: "toggle between the classic mode (insecure due to local attack vector) and new mode (secure)"},
@@ -209,7 +210,7 @@ func newApp() *cli.App {
 		&cli.BoolFlag{Name: "quiet", Usage: "disable all output"},
 		&cli.BoolFlag{Name: "disable-clipboard", Usage: "disable copy to clipboard"},
 		&cli.BoolFlag{Name: "extended-clipboard", Usage: "copy full command with secret as env variable to clipboard"},
-		&cli.BoolFlag{Name: "no-update-check", Usage: "skip the update check on send and receive", EnvVars: []string{"CROC_NO_UPDATE_CHECK"}},
+		&cli.BoolFlag{Name: "no-update-check", Value: true, Usage: "skip upstream update notices (default); false explicitly opts in", EnvVars: []string{"CROC_NO_UPDATE_CHECK"}},
 		&cli.StringFlag{Name: "revoke", Usage: "revoke a stored transfer using its local sender receipt"},
 		&cli.StringFlag{Name: "multicast", Value: "239.255.255.250", Usage: "multicast address to use for local discovery"},
 		&cli.StringFlag{Name: "curve", Value: "p256", Usage: "choose an encryption curve (" + strings.Join(pake.AvailableCurves(), ", ") + ")"},
@@ -703,22 +704,6 @@ func send(c *cli.Context) (err error) {
 		}
 		applyRememberedSendOptions(c, &crocOptions, rememberedOptions)
 	}
-	multiEnabled, err := configureMultiRelay(c, &crocOptions)
-	if err != nil {
-		return err
-	}
-	downgradedTransport, err := resolveSendTransport(&crocOptions)
-	if err != nil {
-		return err
-	}
-	if crocOptions.OnlyLocal && crocOptions.Transport != croc.TransportAuto {
-		return errors.New("--transport must be auto for local-only transfers")
-	}
-	if crocOptions.ShowQrCode && crocOptions.Transport == croc.TransportDERP {
-		return errors.New("--transport derp cannot be combined with --qrcode")
-	}
-	writeTailcatRelayFallbackWarning(os.Stderr, crocOptions.Quiet, downgradedTransport)
-	publicRelayMode := !multiEnabled && usesPublicRelay(c, crocOptions)
 
 	var fnames []string
 	stdinIsPipe := false
@@ -757,6 +742,23 @@ func send(c *cli.Context) (err error) {
 	if len(fnames) == 0 {
 		return errors.New("must specify file: croc send [filename(s) or folder]")
 	}
+
+	multiEnabled, err := configureMultiRelay(c, &crocOptions)
+	if err != nil {
+		return err
+	}
+	downgradedTransport, err := resolveSendTransport(&crocOptions)
+	if err != nil {
+		return err
+	}
+	if crocOptions.OnlyLocal && crocOptions.Transport != croc.TransportAuto {
+		return errors.New("--transport must be auto for local-only transfers")
+	}
+	if crocOptions.ShowQrCode && crocOptions.Transport == croc.TransportDERP {
+		return errors.New("--transport derp cannot be combined with --qrcode")
+	}
+	writeTailcatRelayFallbackWarning(os.Stderr, crocOptions.Quiet, downgradedTransport)
+	publicRelayMode := !multiEnabled && usesPublicRelay(c, crocOptions)
 
 	classicInsecureMode := utils.Exists(getClassicConfigFile(true))
 	envSecret := os.Getenv("CROC_SECRET")

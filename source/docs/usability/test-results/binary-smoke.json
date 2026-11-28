@@ -1,0 +1,80 @@
+[
+  {
+    "command": [
+      "--help"
+    ],
+    "status": "PASS",
+    "exit_code": 0
+  },
+  {
+    "command": [
+      "--version"
+    ],
+    "status": "PASS",
+    "exit_code": 0
+  },
+  {
+    "command": [
+      "send",
+      "--help"
+    ],
+    "status": "PASS",
+    "exit_code": 0
+  },
+  {
+    "command": [
+      "relay",
+      "--help"
+    ],
+    "status": "PASS",
+    "exit_code": 0
+  },
+  {
+    "command": [
+      "update"
+    ],
+    "status": "PASS",
+    "exit_code": 1
+  },
+  {
+    "command": [
+      "upgrade"
+    ],
+    "status": "PASS",
+    "exit_code": 1
+  },
+  {
+    "command": "receive",
+    "scenario": "noninteractive without credentials",
+    "status": "PASS"
+  },
+  {
+    "command": "send file.zip",
+    "scenario": "noninteractive without credentials",
+    "status": "PASS"
+  },
+  {
+    "command": "send",
+    "scenario": "hidden prompt and empty",
+    "status": "PASS",
+    "terminal_restored": true
+  },
+  {
+    "command": "send",
+    "scenario": "hidden prompt and cancel",
+    "status": "PASS",
+    "terminal_restored": true
+  },
+  {
+    "command": "receive",
+    "scenario": "hidden prompt and empty",
+    "status": "PASS",
+    "terminal_restored": true
+  },
+  {
+    "command": "receive",
+    "scenario": "hidden prompt and cancel",
+    "status": "PASS",
+    "terminal_restored": true
+  }
+]

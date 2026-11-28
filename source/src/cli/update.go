@@ -10,6 +10,9 @@ import (
 )
 
 func updateCommand(c *internalcli.Context) error {
+	if !c.Bool("check") && !c.Bool("register-installer") {
+		return errors.New("upstream update installation is disabled for Multi-Relay Croc; download this fork's rebuilt executable from its maintainer")
+	}
 	if c.Bool("register-installer") {
 		target, err := update.Executable()
 		if err != nil {

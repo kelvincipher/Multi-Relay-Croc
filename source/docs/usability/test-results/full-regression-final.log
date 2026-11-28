@@ -1,0 +1,37 @@
+ok      github.com/schollz/croc/v11 0.100s
+ok      github.com/schollz/croc/v11/cmd/croc-update 0.012s
+?       github.com/schollz/croc/v11/cmd/croc-web    [no test files]
+ok      github.com/schollz/croc/v11/internal/cli    0.013s
+ok      github.com/schollz/croc/v11/internal/sshclient  0.040s
+ok      github.com/schollz/croc/v11/internal/tailcat    0.037s
+ok      github.com/schollz/croc/v11/internal/update 7.567s
+ok      github.com/schollz/croc/v11/src/bundle  0.018s
+ok      github.com/schollz/croc/v11/src/cli 0.962s
+ok      github.com/schollz/croc/v11/src/codephrase  0.013s
+ok      github.com/schollz/croc/v11/src/comm    0.730s
+ok      github.com/schollz/croc/v11/src/compress    0.076s
+ok      github.com/schollz/croc/v11/src/croc    42.860s
+ok      github.com/schollz/croc/v11/src/crypt   0.596s
+ok      github.com/schollz/croc/v11/src/diskusage   0.020s
+ok      github.com/schollz/croc/v11/src/install 0.737s
+ok      github.com/schollz/croc/v11/src/logger  0.016s
+ok      github.com/schollz/croc/v11/src/message 0.010s
+ok      github.com/schollz/croc/v11/src/mnemonicode 0.004s
+ok      github.com/schollz/croc/v11/src/models  0.008s
+ok      github.com/schollz/croc/v11/src/multirelay  0.041s
+ok      github.com/schollz/croc/v11/src/pakekey 0.155s
+ok      github.com/schollz/croc/v11/src/publicrelay 0.034s
+ok      github.com/schollz/croc/v11/src/receivefs   0.032s
+ok      github.com/schollz/croc/v11/src/redact  0.014s
+?       github.com/schollz/croc/v11/src/sshshare    [no test files]
+ok      github.com/schollz/croc/v11/src/store   2.512s
+ok      github.com/schollz/croc/v11/src/storeclient 0.139s
+ok      github.com/schollz/croc/v11/src/storecrypto 0.015s
+ok      github.com/schollz/croc/v11/src/tailcattransport    0.013s
+ok      github.com/schollz/croc/v11/src/tcp 6.128s
+ok      github.com/schollz/croc/v11/src/termui  0.037s
+ok      github.com/schollz/croc/v11/src/utils   4.130s
+?       github.com/schollz/croc/v11/src/version [no test files]
+ok      github.com/schollz/croc/v11/src/webassets   0.003s
+ok      github.com/schollz/croc/v11/src/webcli  0.009s
+ok      github.com/schollz/croc/v11/src/webrelay    0.015s

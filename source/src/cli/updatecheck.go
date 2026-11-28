@@ -244,10 +244,10 @@ func updateCheckDisabled(c *internalcli.Context, configFile string) bool {
 	}
 	b, err := os.ReadFile(configFile)
 	if err != nil {
-		return false
+		return c.Bool("no-update-check")
 	}
 	var remembered croc.Options
-	return json.Unmarshal(b, &remembered) == nil && remembered.NoUpdateCheck
+	return c.Bool("no-update-check") || (json.Unmarshal(b, &remembered) == nil && remembered.NoUpdateCheck)
 }
 
 func startTransferVersionCheck(c *internalcli.Context, configFile string) func() {
@@ -288,7 +288,7 @@ func writeTransferVersionNotice(c *internalcli.Context, checker transferVersionC
 	if newerRelease(result.latestVersion, checker.currentVersion) {
 		_, _ = fmt.Fprintf(
 			writer,
-			"A newer croc version is available: v%s (current: v%s).\nRun: croc update\n",
+			"A newer upstream Croc version is available: v%s (current: v%s).\nUpdate Multi-Relay Croc with a rebuilt executable from its maintainer.\n",
 			result.latestVersion,
 			checker.currentVersion,
 		)
