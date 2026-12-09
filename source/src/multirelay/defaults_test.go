@@ -16,7 +16,7 @@ func TestBuiltinConfigurationAndCredentials(t *testing.T) {
 	if config.Version != 1 || len(config.Pairs) != 1 || config.Pairs[0].ID != "primary" {
 		t.Fatal("unexpected built-in pool")
 	}
-	for lane, want := range []struct{ id, address string }{{"relay-a", "34.1.133.44"}, {"relay-b", "35.213.33.213"}} {
+	for lane, want := range []struct{ id, address string }{{"relay-a", "34.1.199.227"}, {"relay-b", "35.213.116.148"}} {
 		relay := config.Pairs[0].Relays[lane]
 		if relay.ID != want.id || relay.Address != want.address || relay.ControlPort != 19009 || relay.DataPort != 19010 || relay.PasswordEnv != "CROC_REMOTE_RELAY_PASS" {
 			t.Fatal("incorrect relay order or schema", lane)

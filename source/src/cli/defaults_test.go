@@ -88,7 +88,7 @@ func TestMultiRelayDefaultSelection(t *testing.T) {
 					return nil
 				}
 				if test.builtin {
-					if options.MultiRelayConfig != "" || options.RelayAddress != "34.1.133.44:19009" || options.RelayAddress6 != "" || options.PublicRelay || !options.DisableLocal || options.RelayPassword != models.DEFAULT_PASSPHRASE {
+					if options.MultiRelayConfig != "" || options.RelayAddress != "34.1.199.227:19009" || options.RelayAddress6 != "" || options.PublicRelay || !options.DisableLocal || options.RelayPassword != models.DEFAULT_PASSPHRASE {
 						t.Fatal("built-in mode did not suppress legacy discovery")
 					}
 					for _, relay := range options.MultiRelayPool.Pairs[0].Relays {
