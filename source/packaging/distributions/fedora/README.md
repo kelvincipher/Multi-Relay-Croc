@@ -1,14 +1,10 @@
-# Fedora candidate
+# Candidate đóng gói Fedora
 
-Continue [review 2432373](https://bugzilla.redhat.com/show_bug.cgi?id=2432373).
-The installed binary package is already named `croc`; the review changes the
-source name from the retired `golang-github-schollz-croc` repository.
+Hồ sơ upstream đề xuất tiếp tục [review 2432373](https://bugzilla.redhat.com/show_bug.cgi?id=2432373). Binary package đã tên `croc`; thay đổi liên quan tên source cũ `golang-github-schollz-croc`. Đây không phải xác nhận review hiện đã được chấp nhận.
 
-The candidate preserves Fedora's Go/RPM hardening macros, requires Go 1.27,
-installs the manual and three completions, and removes relay units and service
-scriptlets. It retains the existing review's skipped public-IP test.
+Candidate v11.5.2 giữ macro hardening Go/RPM, cần Go 1.27, cài manual và completion cho ba shell; không cài relay unit hoặc service scriptlet. Giữ loại trừ public-IP test của review cũ.
 
-Recreate Source1 from the unmodified v11.5.2 tag with go-vendor-tools 0.13.0:
+Tạo lại `Source1` từ tag v11.5.2 không sửa module lock, với go-vendor-tools 0.13.0:
 
 ```sh
 cd croc-11.5.2
@@ -20,19 +16,8 @@ tar -xf ../croc-11.5.2-vendor.tar.bz2
 go_vendor_license -c ../go-vendor-tools.toml -C . report --no-prompt
 ```
 
-The checked configuration records the hashes of five explicit license mappings.
-The Plan 9-only module declares BSD-3-Clause in its source header. The YAML and
-Staticcheck notices contain multiple license texts. The murmur3 file contains
-two BSD notices. Askalono's three undetected files were cross-checked with
-ScanCode and their contents; no missing-license warning remains in the report.
-Askalono initially misidentified creachadair/msync as BSD-3-Clause-HP. Its license
-does not contain the patent-infringement addition identified in the
-[SPDX definition](https://spdx.org/licenses/BSD-3-Clause-HP.html), checked in
-Chrome. An explicit BSD-3-Clause mapping corrects that detector result.
-`license-report.json` preserves the detector output for review. Distro review
-still needs to assess the expression, included material, and mappings.
+Cấu hình ghi hash năm ánh xạ license rõ ràng. Module Plan 9 có BSD-3-Clause trong header; YAML/Staticcheck có nhiều văn bản giấy phép; murmur3 có hai thông báo BSD. Ba file Askalono không nhận diện được đã được hồ sơ gốc đối chiếu ScanCode và nội dung.
 
-Place Source0, Source1, the TOML configuration, and `croc.1` in the RPM sources
-directory. Run `rpmbuild -ba croc.spec`, then mock and rpmlint for target Fedora
-releases. See the dated status for checks completed locally. A container
-rpmbuild is not a mock build, and neither constitutes acceptance of the review.
+Askalono từng nhận nhầm creachadair/msync thành BSD-3-Clause-HP; văn bản không có điều khoản patent như [định nghĩa SPDX](https://spdx.org/licenses/BSD-3-Clause-HP.html), nên dùng ánh xạ BSD-3-Clause. `license-report.json` giữ output để review; đây không thay đánh giá licensing của Fedora.
+
+Đặt Source0/Source1, TOML và `croc.1` vào thư mục nguồn RPM. Chạy `rpmbuild -ba croc.spec`, rpmlint và mock trên Fedora đích. Kết quả local lịch sử ở [status.md](../status.md); build container không đồng nghĩa mock hoặc distro acceptance.

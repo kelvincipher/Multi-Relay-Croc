@@ -1,53 +1,25 @@
-# Security acceptance evidence, 2026-09-13
+# Bản đồ bằng chứng bảo mật — 13/09/2026
 
-This is an evidence map for [Gentoo 980854](https://bugs.gentoo.org/980854),
-[Gentoo 918091](https://bugs.gentoo.org/918091), and the linked
-[openSUSE review](https://bugzilla.opensuse.org/show_bug.cgi?id=1215507).
-It does not request closure or assert that all reported concerns are resolved.
-The Gentoo discussions were reread through their public issue API on this date.
-The openSUSE discussion was reread in Chrome. It was closed in October 2024
-because croc was absent from supported releases, not because the security team
-accepted a complete fix. Comments 2 and 3 describe the broader acceptance concern
-and suggest restricting writes to one directory with a packaging wrapper.
+Đây là hồ sơ upstream lịch sử cho [Gentoo 980854](https://bugs.gentoo.org/980854), [Gentoo 918091](https://bugs.gentoo.org/918091) và [openSUSE 1215507](https://bugzilla.opensuse.org/show_bug.cgi?id=1215507). Không phải kiểm toán mới của fork hoặc đề nghị đóng các vấn đề.
 
-The inspected filesystem, protocol, codephrase, terminal, and redaction files
-match the v11.5.2 tag. The table uses the first release containing the inspected
-implementation where verified from Git ancestry; it does not infer that an
-earlier advisory's claimed fix was complete. The 2026 Gentoo comments explicitly
-dispute closing the dangerous-file acceptance concern.
+Hồ sơ đối chiếu source v11.5.2 và Git ancestry khi xác định release đầu có bản sửa. Ticket openSUSE đóng tháng 10/2024 vì Croc không còn trong bản phát hành hỗ trợ, không phải vì security team chấp nhận mọi sửa đổi. Các phản hồi Gentoo năm 2026 vẫn nêu lo ngại về xác nhận file nguy hiểm.
 
-| Reported concern | Current implementation and regression evidence | Release/status |
+| Vấn đề | Bằng chứng trong source/test tại mốc ghi nhận | Giới hạn kết luận |
 |---|---|---|
-| 980854: attacker-controlled cleanup manifest deletes files | `src/utils/utils.go:RemoveMarkedFiles` consumes a process-local list of temporary files, never a received cleanup file. `TestRemoveMarkedFilesIgnoresTransferredCleanupFile`, `TestRemoveMarkedFilesRemovesOnlyLocalMarkedFiles`, and the marked/unmarked archive tests in `src/croc/croc_test.go` cover cleanup and full validation before extraction. | Original deletion fix commit `c0d51f0`, first contained in v11.0.3. Later archive/root hardening is present in v11.5.2. |
-| CVE-2023-43616: ZIP traversal and overwrite | `src/utils/utils.go:UnzipDirectoryFromFileAtRootWithLimitContext` validates entries before extraction. `src/receivefs/path.go:Normalize` and `ValidateEntries` reject absolute/traversing paths and portable collisions. `src/receivefs/root.go` uses root-scoped operations. Tests cover ZIP escapes, symlink parents, case/Unicode collisions, and concurrent filesystem mutation. | The current root-scoped implementation entered in `c4e9f077`, first contained in v11.2.5. The sensitive-component addition `cb5273d0` is first contained in v11.3.6. These are narrower code claims than declaring the entire 2023 report settled. |
-| CVE-2023-43617: exposing secret fragments to a relay | `src/codephrase/codephrase.go:Parse` separates a room selector from the PAKE passphrase and hashes the selector. `TestParseUsesStableRoomHash` and the parse format cases fix this behavior. `src/pakekey` binds protocol identities and transcripts; cross-wired-room and confirmation tests cover those boundaries. | These implementations and tests are present in v11.5.2; PAKE binding hardening entered with `c4e9f077` in v11.2.5. A hashed selector is not a claim that short, user-chosen codes cannot be guessed. |
-| CVE-2023-43618: pre-authentication local IP disclosure | `TestLocalIPExchangeRequiresAuthenticatedEncryption` and `TestFailedPakeConfirmationDoesNotActivateSecureChannel` in `src/croc/croc_test.go` exercise the current authenticated-channel requirement. | Current regression implementation from `c4e9f077`, contained in v11.2.5 and later. |
-| CVE-2023-43619: concealed dangerous files and incomplete acceptance UI | Root confinement, basename/path validation, sensitive-component rejection, and symlink defenses address the reported filesystem escape mechanisms. However, `src/croc/croc.go:processMessageFileInfo` still summarizes multiple files by count and size. It does not show a complete manifest before acceptance. | **Unresolved acceptance/design concern.** Blocking selected sensitive names is additional defense, not a replacement for containment or informed acceptance. No removal reversal or full vulnerability closure is justified solely by the version bump. |
-| CVE-2023-43620: terminal escapes in names | `src/croc/terminal_display.go:quotedFilename` and `TestQuotedFilename` in `terminal_display_test.go` exercise printable, quoted file names. The hostile-peer tests reject unsafe metadata before it reaches a filesystem operation. | Present in v11.5.2. This review has not established the first fully covered release or audited every terminal output sink. |
-| CVE-2023-43621: secrets in process arguments | Unix receive guidance uses an environment variable; shell-quoting tests are in `src/cli/unix_receive_message_test.go`. `src/redact` and `TestClientErrorsRedactSharedCodeAndDerivedSecrets` cover secrets in errors. | Present in v11.5.2. The explicit legacy/classic mode still permits command-line secrets. An environment variable is not protection from every same-user or privileged process. |
+| 980854: xóa file theo cleanup manifest do peer điều khiển | `src/utils/utils.go:RemoveMarkedFiles` chỉ dùng danh sách file tạm của tiến trình; `TestRemoveMarkedFilesIgnoresTransferredCleanupFile`, `TestRemoveMarkedFilesRemovesOnlyLocalMarkedFiles` và test archive có/không đánh dấu | Sửa gốc `c0d51f0`, có từ v11.0.3; hardening archive/root sau đó có ở v11.5.2 |
+| CVE-2023-43616: ZIP thoát thư mục/ghi đè | `UnzipDirectoryFromFileAtRootWithLimitContext`; `src/receivefs/path.go:Normalize`, `ValidateEntries`; thao tác giới hạn root trong `root.go`; test traversal, symlink, va chạm Unicode/case và thay đổi filesystem đồng thời | Root-scoped `c4e9f077` từ v11.2.5; sensitive-component `cb5273d0` từ v11.3.6; không suy ra toàn báo cáo đã đóng |
+| CVE-2023-43617: lộ phần bí mật cho relay | `src/codephrase/codephrase.go:Parse` tách/băm selector khỏi PAKE passphrase; `TestParseUsesStableRoomHash`; `src/pakekey` ràng buộc danh tính/transcript và xác nhận khóa | Có ở v11.5.2, PAKE hardening từ v11.2.5; mã ngắn tự chọn vẫn có thể bị đoán |
+| CVE-2023-43618: lộ local IP trước xác thực | `TestLocalIPExchangeRequiresAuthenticatedEncryption`, `TestFailedPakeConfirmationDoesNotActivateSecureChannel` | Regression hiện tại từ `c4e9f077`, có từ v11.2.5 |
+| CVE-2023-43619: file nguy hiểm bị che, thiếu danh sách đầy đủ trước nhận | Root confinement, kiểm tra tên/path và symlink giảm thoát filesystem; `processMessageFileInfo` vẫn tóm tắt nhiều file theo số lượng/kích thước | **Vấn đề xác nhận/thiết kế chưa giải quyết đầy đủ**; chặn tên nhạy cảm không thay thế lựa chọn nhận có đủ thông tin |
+| CVE-2023-43620: escape terminal trong tên | `src/croc/terminal_display.go:quotedFilename`, `TestQuotedFilename`, test peer/metadata độc hại | Có ở v11.5.2; hồ sơ chưa kiểm toán mọi nơi in terminal hoặc release đầu đầy đủ |
+| CVE-2023-43621: bí mật trong tham số tiến trình | Hướng dẫn Unix dùng biến môi trường; test shell quoting ở `src/cli/unix_receive_message_test.go`; `src/redact` và `TestClientErrorsRedactSharedCodeAndDerivedSecrets` | Classic/legacy vẫn cho bí mật ở command line; biến môi trường không chống mọi tiến trình cùng user/quyền cao |
 
-Validation includes the repository's native unit and race suites, Linux package
-transfers on every release architecture, and the existing portability/security
-regressions. Linux fuzz smoke tests exercise path normalization, manifest
-collisions, and ZIP preflight. See the dated status for exact completed checks.
-Passing these tests is evidence for their tested invariants, not an independent
-security audit or a determination that a distro's acceptance criteria are met.
+Unit/race, transfer gói Linux, portability và fuzz ngắn cho path/manifest/ZIP là bằng chứng cho các thuộc tính đã thử, không thay audit độc lập hoặc tiêu chuẩn acceptance của distro. Xem [status.md](status.md) để biết mốc kiểm tra.
 
-Before requesting reconsideration, present this map, the tested ebuild, and the
-complete proposed reply for review. Ask maintainers which unresolved acceptance
-requirements they would need satisfied. Do not claim that a general test pass,
-an older advisory status, or a package refresh closes their concerns.
+Trước khi đề nghị xem xét lại, chuẩn bị bản đồ này, ebuild đã thử và nội dung phản hồi đầy đủ; hỏi maintainer các yêu cầu còn thiếu. Không dùng version bump hoặc test pass để tuyên bố đảo quyết định gỡ gói/đóng lỗ hổng.
 
-## Git transfer compatibility update, 2026-11-01
+## Cập nhật tương thích Git — 01/11/2026
 
-The receive-path restriction now permits `.git` components, including case
-variants, so Git repositories can be transferred intact. This applies to direct
-file transfers, ZIP extraction, and stored-file metadata validation in Go and
-the browser. Git metadata uses the normal acceptance and overwrite handling;
-there is no separate opt-in. `.ssh` and `.gnupg` components remain blocked,
-including when nested inside `.git` directories. Root confinement, traversal
-and collision checks, and symlink restrictions remain in place.
+Source sau đó cho phép thành phần `.git`, kể cả biến thể chữ hoa/thường, để truyền repository nguyên vẹn qua file trực tiếp, ZIP và metadata store ở Go/trình duyệt. Dùng xác nhận/ghi đè bình thường, không có opt-in riêng. `.ssh`/`.gnupg` vẫn bị chặn, cả khi nằm trong `.git`; kiểm tra root, traversal, collision và symlink vẫn giữ.
 
-This narrows the sensitive-component restriction described in the historical
-2026-09-13 evidence above. It does not resolve the incomplete-manifest acceptance
-concern or establish closure of the reported security issues.
+Điều này thu hẹp chính sách thành phần nhạy cảm trong bảng lịch sử, không giải quyết lo ngại thiếu manifest đầy đủ hoặc chứng minh đóng các báo cáo bảo mật.

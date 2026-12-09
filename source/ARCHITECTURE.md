@@ -1,63 +1,80 @@
 # Kiến trúc Multi-Relay
 
-## Điểm tích hợp
+## Ý tưởng chính
 
-`Client.Send`, `Client.Receive`, `sendData`, `receiveData` và hàng đợi chunk hiện có tiếp tục đảm nhiệm chuẩn bị file, I/O, compression, encryption và truyền dữ liệu. `multirelay.go` bổ sung vòng đời cặp relay và nhận diện tiến độ đã xác thực. Không tạo engine truyền file hoặc primitive mật mã mới. Relay server protocol không cần sửa. Mỗi relay được chạy với một control port và một data port trong môi trường minh họa.
+Mỗi lần thử dùng một cặp relay độc lập. A chuyển chunk chẵn, B chuyển chunk lẻ. Máy nhận ghi từng chunk vào đúng vị trí, nên dữ liệu có thể đến khác thứ tự. Mã hóa và xác thực dùng lại Croc; phần mới quản lý hai luồng, cấu hình và việc chuyển cặp.
 
-Multi-Relay không quảng bá Tailcat, staged transport, progressive hash hoặc bundle transfer. Client ép đường truyền dùng đúng hai relay data connection. Cấu hình chọn relay ở CLI diễn ra trước public-relay discovery. Receiver vẫn giữ `TransportAuto` theo API hiện tại nhưng nhánh Multi-Relay không gọi transport auto-selection. Sender chọn relay. `--local`, `--ip`, `--no-multi`, QR và strict `derp` bị từ chối khi không tương thích.
+| Thành phần | Trách nhiệm |
+|---|---|
+| `src/cli/multirelay.go` | Chọn cấu hình trước khi tìm relay công cộng; hỏi mật khẩu cho cặp nhúng |
+| `src/multirelay/config.go` | Đọc YAML, kiểm tra cặp không trùng, tạo dấu vân tay và kiểm tra đồng thuận |
+| `src/multirelay/defaults.go`, `defaults.yaml` | Nhúng cấu hình công khai và gắn mật khẩu chỉ trong RAM |
+| `src/croc/croc.go` | Tích hợp với luồng gửi/nhận, nén, mã hóa và hàng đợi hiện có |
+| `src/croc/multirelay.go` | Quản lý lần thử, hai luồng, kiểm tra chunk và giữ tiến độ |
 
-## Phiên và đồng thuận
+Relay server không cần giao thức Multi-Relay riêng. Môi trường mẫu chạy mỗi relay với một cổng điều khiển và một cổng dữ liệu.
 
-Control dùng relay đầu tiên của cặp đang xét. PAKE identity-bound v2 và key confirmation của Croc xác thực peer. Mỗi lần đổi cặp tạo PAKE session mới, salt mới và traffic key mới.
+## Thiết lập một lần thử
 
-Sau PAKE, cả hai gửi `multirelay-agreement-v1` qua kênh đã mã hóa. Các trường gồm protocol version, fingerprint cấu hình có thứ tự, logical transfer ID, pair ID, attempt index và vai trò sender/receiver. So sánh khác biệt đã được xác thực thì dừng. Không rendezvous được chỉ báo lỗi kết nối hoặc hết pool, không tuyên bố đã xác minh config mismatch.
-
-Control frame sau PAKE được bọc thêm bằng AES-GCM sẵn có của Croc. Plaintext của lớp bọc gồm `direction byte || uint64 sequence (big endian) || original encrypted control frame`. Counter riêng cho mỗi chiều bắt đầu từ 0. Sai sequence, hướng hoặc authentication tag sẽ bị từ chối. Lớp bọc này khắc phục việc control frame legacy không có sequence và chống replay các lệnh điều phối trong cùng session. Nonce của mỗi lần mã hóa do `crypt.Encrypt` sinh ngẫu nhiên. Không thay thuật toán PAKE hoặc tự xây primitive mới.
-
-Chỉ sau khi xác minh agreement mới mở hai data connection. Hai đầu đều cài đủ connection rồi mới cho phép worker truyền payload. Sender cần recipient-ready sau khi receiver đã hoàn tất cùng quy trình. Capability của control relay A không được dùng làm authorization với B. Data port của từng server dùng cơ chế admission legacy sẵn có với password của chính relay đó.
-
-Logical transfer ID là hash có domain separation của rendezvous room ban đầu. Retry room có domain riêng và phụ thuộc room ban đầu cùng attempt index. Room giúp hai đầu tìm nhau, quyền chấp thuận attempt đến từ PAKE mới và encrypted agreement. Các trường reconnect legacy còn tồn tại để giữ interface nhưng không quyết định cặp trong chế độ này.
+1. Hai client gặp nhau qua cổng điều khiển của relay đầu tiên trong cặp.
+2. PAKE v2 và bước xác nhận khóa của Croc xác thực hai đầu.
+3. Qua kênh mã hóa, hai bên gửi `multirelay-agreement-v1`: phiên bản, dấu vân tay cấu hình, mã phiên truyền, cặp relay, số lần thử và vai trò.
+4. Chỉ khi thông tin khớp mới mở đủ hai kết nối dữ liệu. Máy gửi còn chờ máy nhận báo sẵn sàng.
+5. Hai worker gửi chunk đồng thời. Nhận đủ dữ liệu thì kiểm tra SHA-256 toàn file.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Rendezvous
-    Rendezvous --> PAKE: Control sẵn sàng
-    PAKE --> Agreement: Key confirmation
-    Agreement --> TwoLanes: Cấu hình và attempt khớp
-    TwoLanes --> Transfer: Mở đủ hai lane
-    Transfer --> Verify: Nhận đủ range
-    Verify --> Done: SHA-256 khớp
-    Rendezvous --> NextPair: Lỗi mạng
-    PAKE --> NextPair: Timeout
-    TwoLanes --> NextPair: Lỗi kết nối
-    Transfer --> NextPair: Disconnect hoặc idle
-    NextPair --> Rendezvous: Còn cặp chưa dùng
-    NextPair --> Failed: Hết pool
-    Agreement --> Failed: Mismatch
-    Transfer --> Failed: Integrity hoặc disk error
-    Verify --> Failed: SHA-256 sai
+    state "Tìm nhau và xác thực" as Auth
+    state "Đối chiếu cấu hình" as Agree
+    state "Truyền qua hai relay" as Send
+    state "Kiểm tra SHA-256" as Verify
+    state "Chọn cặp kế tiếp" as Retry
+    state "Hoàn tất" as Done
+    state "Thất bại" as Fail
+    [*] --> Auth
+    Auth --> Agree: PAKE thành công
+    Agree --> Send: Khớp và mở đủ hai luồng
+    Send --> Verify: Nhận đủ dữ liệu
+    Verify --> Done: Hash khớp
+    Auth --> Retry: Lỗi mạng hoặc hết thời gian
+    Send --> Retry: Mất kết nối hoặc ngừng hoạt động
+    Retry --> Auth: Còn cặp chưa dùng
+    Retry --> Fail: Hết cặp
+    Agree --> Fail: Thông tin không khớp
+    Send --> Fail: Lỗi dữ liệu hoặc ổ đĩa không thể thử lại
+    Verify --> Fail: Hash sai
     Done --> [*]
-    Failed --> [*]
+    Fail --> [*]
 ```
 
-## Ranh giới chunk và mã hóa
+Không gặp được nhau chỉ là lỗi kết nối/hết cặp. Chỉ báo cấu hình không khớp sau khi đã so sánh qua kênh được xác thực.
 
-Chunk file giữ kích thước Croc hiện tại là 32 KiB, chunk cuối có thể ngắn hơn. MR frame trước compression có dạng `file SHA-256 (32 byte) || offset uint64 (little endian, 8 byte) || file bytes`. Toàn frame được compression theo cơ chế per-file nếu phù hợp, sau đó mã hóa bằng `crypt.EncryptAEADTo`. Wire body giữ dạng nonce, ciphertext và GCM tag của Croc.
+## Chunk và kênh điều khiển
 
-Worker lane 0 chỉ claim offset có `(offset / 32768) % 2 == 0`, lane 1 chỉ claim phần còn lại. ID không phụ thuộc thứ tự arrival hay danh sách range thiếu. Receiver kiểm tra file identity, alignment, chiều dài, parity và requested range sau xác thực GCM. Replay chunk giống hệt được bỏ qua và không tăng counter. Conflicting replay bị từ chối.
+Chunk thường dài 32 KiB; chunk cuối có thể ngắn hơn. Trước nén và mã hóa, khung dữ liệu gồm `SHA-256 file (32 byte) || offset uint64 (little endian, 8 byte) || nội dung chunk`. Luồng được chọn theo `(offset / 32768) % 2`, không phụ thuộc thứ tự đến hay lần thử.
 
-Data của file không đi qua control. Relay nhìn thấy frame thuộc lane của nó, kích thước và timing. Test exposure bắt stream mạng phía server rồi dùng key endpoint của test harness để phân loại ciphertext. Key này không được cung cấp cho relay hay đưa vào log.
+Máy nhận xác thực GCM, rồi kiểm tra nhận diện file, offset, độ dài, luồng chẵn/lẻ và vùng đã yêu cầu. Chunk trùng hoàn toàn được bỏ qua; bản phát lại có nội dung khác bị từ chối. Nội dung file không đi qua kênh điều khiển.
 
-## Resume và cleanup
+Kênh điều khiển sau PAKE có thêm lớp AES-GCM bằng hàm `crypt.Encrypt` sẵn có. Phần được bảo vệ gồm hướng gửi, bộ đếm `uint64` tăng dần và khung điều khiển cũ. Sai hướng, số thứ tự hoặc thẻ xác thực đều bị từ chối. Mỗi lần mã hóa tạo nonce ngẫu nhiên; mỗi lần đổi cặp tạo phiên PAKE và khóa mới.
 
-Receiver chỉ ghi digest vào bảng verified sau `WriteAt` đầy đủ. Trước retry, client đóng connection cũ, hủy attempt và join sender/receiver worker. Receiver giữ bảng verified trong logical transfer. Khi mở lại file, nó đọc lại và băm từng chunk được giữ. Range bị thiếu hoặc khác digest sẽ được yêu cầu lại. Các chunk chứa toàn zero vẫn được phân biệt đúng với vùng chưa nhận.
+Relay B xác thực bằng mật khẩu của chính nó, không dùng capability do A cấp. Mã phòng cho lần thử được suy ra có phân tách miền từ phòng ban đầu và chỉ số lần thử. Mã phòng giúp hai đầu tìm nhau; PAKE cùng bản đồng thuận mã hóa mới quyết định phiên hợp lệ.
 
-SHA-256 trong manifest xác định file. Manifest thay đổi giữa các attempt bị từ chối. File hoàn tất được sync và hash toàn bộ trước khi báo close-sender. Cặp sau chỉ nhận các range thiếu. Pool disjoint nên một relay không được dùng lại ở lane khác qua retry. Full-pair replacement được dùng ngay cả khi chỉ một relay lỗi.
+## Chuyển cặp và giữ tiến độ
 
-Watchdog đóng control khi setup timeout hoặc khi truyền đã bắt đầu nhưng không có hoạt động quá idle timeout. Việc đóng này làm attempt hiện tại thoát và thu hồi cả hai data connection. Mỗi cặp có số lần thử hữu hạn. Timeout lệch giữa hai peer có thể gây thất bại khi hết pool nhưng không cho phép hai đầu chấp thuận hai attempt khác nhau.
+`multiRelayTransfer()` duyệt các cặp theo thứ tự. Khi gặp lỗi mạng có thể thử lại, client đóng cả cặp, hủy lần thử và chờ worker cũ kết thúc. Cặp đã dùng không xuất hiện lại trong phiên truyền.
 
-## Cấu hình
+Máy nhận chỉ đánh dấu chunk hợp lệ sau khi xác thực và `WriteAt` ghi đủ. Trước khi yêu cầu dữ liệu qua cặp mới, `missing()` đọc lại các chunk đã giữ và đối chiếu hash. Vùng thiếu hoặc bị thay đổi được yêu cầu lại; vùng toàn byte zero hợp lệ vẫn được giữ đúng.
 
-Parser YAML giới hạn 1 MiB, chỉ một document, không chấp nhận unknown fields hoặc duplicate keys. Mỗi cặp có đúng hai relay. Pair ID và relay ID duy nhất, endpoint control/data không được trùng hay overlap. Tên miền được chuẩn hóa khi fingerprint, DNS được resolve và pin cho logical transfer, aliases trùng endpoint bị từ chối.
+Manifest không được đổi giữa các lần thử. `verifyMultiRelayFile()` đồng bộ file xuống đĩa và kiểm tra SHA-256 toàn bộ trước khi báo hoàn tất. Bảng chunk nằm trong RAM, nên cơ chế này không khôi phục sau khi tắt client.
 
-Fingerprint là SHA-256 của JSON struct theo thứ tự cố định, bao gồm version, pair IDs, relay IDs, addresses, control/data ports và password environment-variable names. Lane role biểu diễn bởi vị trí relay trong array. Không chứa password value. Không tải hoặc thay cấu hình của bên kia.
+Thời gian chờ mặc định: thiết lập 120 giây, không có hoạt động khi truyền 45 giây. Hai đầu có thể quan sát timeout khác nhau; điều này có thể làm hết cặp, nhưng không cho phép chấp nhận hai lần thử khác nhau.
+
+## Cấu hình và ranh giới bảo mật
+
+YAML tối đa 1 MiB, một document, không có trường lạ hoặc khóa trùng. Mỗi cặp có đúng hai relay; ID và endpoint không được trùng. DNS được phân giải rồi cố định trong phiên; các bí danh nhận diện được cùng endpoint sẽ bị từ chối.
+
+Dấu vân tay là SHA-256 của cấu trúc JSON có thứ tự: phiên bản, ID cặp/relay, địa chỉ, cổng và **tên** biến mật khẩu. Thứ tự relay xác định vai trò chẵn/lẻ. **Giá trị** mật khẩu không nằm trong dấu vân tay hoặc cấu hình công khai.
+
+Multi-Relay không quảng bá Tailcat, gộp file, truyền theo giai đoạn hay progressive hash. Một số tùy chọn định tuyến cũ có thể chủ động chọn chế độ Croc cũ khi chưa chọn cấu hình Multi-Relay riêng; sau khi Multi-Relay được chọn thì không có đường tự hạ xuống một relay/P2P.
+
+Kiểm tra endpoint không chứng minh cách ly máy chủ. Mục tiêu chỉ là hạn chế bản mã lộ ở một relay; không cung cấp ẩn danh, chống chiếm quyền nhiều relay hoặc chống từ chối dịch vụ. Xem [kiểm thử](TESTING.md) để biết những tình huống thực sự được kiểm tra.

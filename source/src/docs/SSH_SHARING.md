@@ -1,185 +1,64 @@
-# SSH terminal sharing
+# Chia sẻ terminal qua Croc SSH
 
-`croc ssh` creates one persistent, collaborative terminal without exposing the
-host's normal SSH service. It is intended for pair debugging, support sessions,
-demos, and incident response where participants should be able to join with a
-short-lived invitation and no prearranged account.
+Đây là tính năng kế thừa từ Croc gốc, tách khỏi Multi-Relay. Bản build với `croc_no_tailcat` không hỗ trợ chia sẻ SSH. `croc ssh` mở một shell chung để hỗ trợ, debug hoặc demo mà không công khai SSH service thông thường của máy chủ.
 
-## Host and join
+## Mở và tham gia
 
-Start an attached session on Linux, macOS, FreeBSD, or OpenBSD:
+Máy chủ cần PTY: Linux, macOS, FreeBSD hoặc OpenBSD. Các nền tảng này và Windows có thể tham gia trên bản build hỗ trợ.
 
 ```bash
 croc ssh
-```
-
-The host prints two independently generated invitations:
-
-```text
-Read/write: CROC_SECRET='...' croc ssh
-Read-only:  CROC_SECRET='...' croc ssh
-Browser read/write: https://getcroc.com/#ssh?code=...
-Browser read-only:  https://getcroc.com/#ssh?code=...
-```
-
-Both roles see the same PTY and its existing transcript. Read/write clients and
-the attached host may type. Input from a read-only client is consumed without
-being sent to the PTY. Any number of clients may attach, subject to the selected
-croc relay and the host's resources.
-
-Useful host options:
-
-```bash
 croc ssh --headless
 croc ssh --duration 30m
 croc ssh --dir /path/to/project
 ```
 
-`--headless` keeps the session available without attaching the host terminal.
-The attached host prints a prominent entry banner and temporarily changes the
-terminal title to `croc ssh — hosting`. The title is restored on exit. The
-default lifetime is 12 hours. `Ctrl-]` intentionally detaches an attached host
-or guest while leaving the shared shell alive; `Ctrl-C` in the hosting process
-stops the session. A command typed inside the shared terminal, including `exit`,
-affects the one shared shell and therefore ends the session for everyone. A
-clean host shutdown is reported to guests as the end of the shared terminal,
-not as a connection to retry.
+Máy chủ tạo hai lời mời độc lập: **đọc/ghi** và **chỉ đọc**, kèm lệnh CLI và liên kết trình duyệt. Trên Unix, nhập lời mời qua prompt hoặc `CROC_SECRET` để tránh hiện trong danh sách tiến trình. Windows và chế độ classic có thể nhận mã ở tham số lệnh.
 
-For guests, `Ctrl-C` remains normal terminal input and interrupts the foreground
-program in the shared shell. Only the locally attached hosting process treats
-it as the stop-session shortcut.
+Mọi người nhìn cùng PTY/transcript. Người có quyền đọc/ghi và máy chủ có thể nhập; dữ liệu nhập từ khách chỉ đọc bị chặn ở máy chủ. Số người tham gia còn phụ thuộc giới hạn relay và tài nguyên host.
 
-Global `--relay` and `--pass` options select a self-hosted croc relay. The host
-includes non-default relay settings in both printed join commands, so guests do
-not have to reconstruct them separately.
+| Thao tác | Tác dụng |
+|---|---|
+| `--headless` | Giữ shell mà không gắn terminal host |
+| `--duration` | Đặt thời gian sống; mặc định 12 giờ |
+| `Ctrl-]` | Rời phiên nhưng shell chung vẫn sống |
+| `Ctrl-C` tại tiến trình host đang gắn | Dừng phiên |
+| `Ctrl-C` ở khách | Gửi vào shell, ngắt chương trình foreground như terminal thường |
+| Gõ `exit` trong shell | Kết thúc shell cho mọi người |
 
-On Unix, pass invitations in `CROC_SECRET` or paste one at the prompt so it does
-not appear in the process list. Classic mode permits `croc ssh word-...`, and
-Windows accepts that spelling directly. Hosting requires a PTY-capable platform
-(Linux, macOS, FreeBSD, or OpenBSD). Those platforms and Windows can join.
-Relay-only builds and other targets report that SSH sharing is unsupported.
+Host hiển thị banner và đổi tiêu đề terminal tạm thời, khôi phục khi thoát. `--relay`/`--pass` chọn relay riêng; thông tin không mặc định được đưa vào lệnh mời. Host tắt bình thường thì khách được báo phiên kết thúc, không retry.
 
-### Join from a browser
+## Tham gia từ trình duyệt
 
-The `croc-web` homepage has a top-level **Files / SSH** switch. SSH mode accepts
-either printed invitation, reports the authenticated role, and opens the shared
-PTY in an xterm.js terminal. `Ctrl-C` is sent to the shared shell normally;
-**Disconnect** or `Ctrl-]` leaves the session. Browser input is disabled for a
-read-only invitation in addition to the host-side enforcement.
+Trang `croc-web` có lựa chọn **Files / SSH**. Chế độ SSH nhận một trong hai lời mời, xác thực vai trò rồi mở xterm.js. Khách chỉ đọc không nhập được cả ở UI lẫn máy chủ. **Disconnect** hoặc `Ctrl-]` rời phiên; `Ctrl-C` gửi vào shell.
 
-The browser is join-only. It uses the ordinary croc relay path rather than
-Tailcat, cannot host a terminal, and cannot connect to an arbitrary SSH server.
-For self-hosting, `croc-web` must use the same ordered relay pool and relay
-password as the `croc ssh` host. Role-specific browser links carry the
-invitation after the URL's `#`, so it is not sent to the web server. The page
-reads the fragment, removes the invitation from the address bar, and keeps it
-in memory only while it is needed for the initial connection or reconnection.
-It is not placed in browser storage, logs, error reports, or analytics events.
-SSH clients include a fixed `ssh-rendezvous-v1` feature in the unencrypted PAKE
-envelope. An analytics-enabled relay may use only that marker to emit an
-aggregate `ssh-rendezvous` event, and an analytics-enabled web client emits
-`ssh-browser-session` after its SSH handshake succeeds. Neither event includes
-the invitation, derived room, access role, relay settings, commands, or
-terminal data.
+Trình duyệt chỉ tham gia, không mở host hay kết nối SSH tùy ý. Nó dùng relay Croc thông thường; web server và host phải dùng pool/mật khẩu relay tương thích. Lời mời nằm sau `#`, được xóa khỏi thanh địa chỉ sau khi đọc và chỉ giữ trong RAM cho kết nối/reconnect; không lưu vào storage, log hay analytics.
 
-## Reconnection
+Marker `ssh-rendezvous-v1` có thể xuất hiện trong phong bì PAKE chưa mã hóa. Nếu bật analytics, relay có thể ghi sự kiện tổng hợp `ssh-rendezvous`; web ghi `ssh-browser-session` sau handshake. Những sự kiện này không chứa lời mời, phòng suy ra, vai trò, lệnh hay nội dung terminal.
 
-After a participant has attached successfully, a transport failure causes the
-client to run PAKE again, authorize a fresh transport, verify the SSH host key
-again, and reattach to the same PTY. The default retry window is two minutes:
+## Mất kết nối và tham gia lại
+
+Mặc định khách thử lại trong hai phút:
 
 ```bash
 croc ssh --reconnect-window 10m
 croc ssh --no-reconnect
-```
-
-Clients that predate SSH sharing receive an authenticated upgrade message
-instead of waiting indefinitely at `securing channel...`; SSH sharing requires
-croc v11.4.0 or newer. Other SSH wire incompatibilities are likewise returned
-through the encrypted control channel.
-
-Transport selection defaults to `auto`: try Tailcat (direct UDP with DERP
-fallback), then reauthenticate over the ordinary croc relay only if Tailcat was
-authorized but could not attach the SSH connection. Relay admission limits are
-reported explicitly and reconnect attempts wait at least five seconds before
-trying again. Transport selection can be constrained for diagnostics or network
-policy:
-
-```bash
 croc ssh --transport tailcat
 croc ssh --transport relay
 ```
 
-There is only one local-terminal reader across reconnects, so an abandoned SSH
-copy loop cannot steal input from the replacement connection. Up to 8 MiB of PTY
-output is retained in memory and replayed on attachment. If older output was
-trimmed, the client receives a warning and a terminal reset before the retained
-transcript.
+Mỗi lần reconnect chạy PAKE mới, cấp quyền transport mới và kiểm tra lại host key đã ghim. Mặc định `auto` thử Tailcat rồi xác thực lại qua relay Croc nếu không gắn được SSH qua Tailcat. Giới hạn admission được báo rõ; lần thử lại cách nhau ít nhất năm giây.
 
-The browser follows the same two-minute reconnect policy over the relay. It
-reruns PAKE, revalidates the role and pinned host key, and resets its terminal
-emulator before the host replays retained output.
+Chỉ một bộ đọc terminal local tồn tại qua reconnect, tránh worker cũ lấy input của phiên mới. Host giữ tối đa 8 MiB output để phát lại; nếu đã cắt phần cũ thì gửi cảnh báo/reset terminal. Trình duyệt cũng dùng thời hạn hai phút, kiểm tra vai trò/host key rồi reset trước khi nhận output cũ.
 
-## Protocol and trust model
+Peer trước v11.4.0 hoặc giao thức không tương thích nhận lỗi qua kênh điều khiển mã hóa.
 
-Each invitation contains six EFF words. The first two derive an opaque relay
-room identifier; the remaining four are the PAKE secret. The host and guest run
-purpose- and room-bound PAKE with mutual key confirmation over a normal croc
-relay room. Relay keepalives are transport frames and are ignored by this
-exchange.
+## Xác thực và giới hạn tin cậy
 
-After PAKE, the guest sends a fresh Tailcat node public key and a random,
-single-use SSH client credential through the encrypted control channel. The host
-returns an authenticated offer containing:
+Lời mời có sáu từ EFF: hai từ xác định phòng relay đã băm; bốn từ còn lại là bí mật PAKE. PAKE ràng buộc mục đích/phòng và xác nhận khóa hai chiều. Khách gửi public key Tailcat cùng credential SSH ngẫu nhiên dùng một lần qua kênh mã hóa. Host trả thông tin Tailcat, host key SSH tạm thời, port và vai trò đã xác thực.
 
-- the persistent session's Tailcat connection blob;
-- the exact ephemeral SSH host public key;
-- the SSH port and invitation role.
+Tailcat tạo mạng WireGuard userspace không cần tài khoản, bắt đầu qua DERP và có thể nâng lên UDP trực tiếp. Quyền của node gắn địa chỉ nguồn với vai trò; cổng đọc/ghi và chỉ đọc được lọc riêng. SSH còn kiểm tra credential dùng một lần. Nếu phải dùng relay, hai bên PAKE mới rồi chuyển phòng Croc từ khung điều khiển sang stream SSH thô có host key đã ghim.
 
-For the primary path, the host allows that Tailcat key and binds its
-deterministic tunnel source address to exactly one role. Read/write and
-read-only traffic use separate filtered ports, and the role is checked again at
-connection dispatch. The embedded SSH server also requires the single-use
-credential before attaching either transport to the terminal. Both grants are
-short-lived and consumed by one SSH connection. Reconnection therefore cannot
-bypass PAKE.
+Host key được đối chiếu chính xác với offer PAKE, không có bước tin cậy lần đầu. Server SSH chỉ nhận PTY tương tác, không nhận remote command, SFTP, agent/port forwarding hay cổng tùy ý. Không cần sửa SSH service, mật khẩu user, authorized_keys hoặc tài khoản Tailscale.
 
-Tailcat supplies an accountless userspace WireGuard network. It begins through
-a DERP server and upgrades to a direct UDP path when NAT traversal succeeds. If
-Tailcat itself cannot establish the SSH connection, the guest performs a fresh
-PAKE exchange requesting `relay`; after the authenticated offer, both sides
-switch that ordinary croc relay room from framed control messages to the raw,
-pinned SSH stream. This fallback works through the same croc relay selected by
-the invitation and is identified in the guest's connection message.
-
-The embedded SSH layer provides terminal channel semantics and an independently
-encrypted transport on both paths. No host SSH configuration, user password,
-authorized key, Tailscale account, or inbound firewall rule is needed.
-
-The embedded SSH service accepts only an interactive PTY session. It does not
-accept remote commands, extra channel types, subsystems such as SFTP, agent or
-port forwarding, or arbitrary destination ports.
-
-## Security properties and limits
-
-- The croc relay cannot read the invitation secret, Tailcat authorization, SSH
-  host key, or terminal stream. It can observe connection timing, the opaque
-  rendezvous room, the fixed SSH protocol marker, and—when used as the data
-  fallback—the volume and timing of SSH ciphertext. A DERP fallback can
-  likewise observe metadata and ciphertext.
-- The SSH host key is delivered inside the PAKE-authenticated offer and compared
-  byte-for-byte during SSH setup; there is no trust-on-first-use prompt.
-- The SSH client proves possession of a fresh credential delivered inside the
-  PAKE-encrypted authorization, so an active relay cannot replace the
-  invitation holder at the raw-SSH handoff.
-- Read-only is enforced before input reaches the shared PTY, not by terminal UI
-  convention. A read-only Tailcat source cannot switch to the read/write port.
-- Invitation holders have the printed role for the lifetime of the hosting
-  process. There is no individual identity, approval prompt, or per-participant
-  revocation UI. Stop the host to revoke both invitations immediately.
-- Terminal output may contain credentials, command history, environment data,
-  or sensitive screen contents. Read-only participants can still see and record
-  everything displayed.
-- The remote side operates with the privileges of the user who started
-  `croc ssh`. The feature does not add a sandbox, container, audit log, or command
-  policy. Use a suitably constrained account or environment when that matters.
+Relay/DERP vẫn quan sát thời gian, phòng mờ, marker và lượng bản mã. Người có lời mời giữ vai trò trong suốt vòng đời host; chưa có nhận diện cá nhân hay thu hồi riêng từng khách. Dừng host để thu hồi cả hai lời mời. Người chỉ đọc vẫn có thể ghi lại mọi nội dung terminal, kể cả bí mật hiển thị. Shell chạy với quyền của user mở host; tính năng không tự thêm sandbox, audit log hay chính sách lệnh.

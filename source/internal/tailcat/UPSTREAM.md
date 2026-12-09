@@ -1,55 +1,22 @@
-# Tailcat upstream snapshot
+# Nguồn gốc bản sao Tailcat
 
-This directory vendors the networking core of
-[`tailscale/tailcat`](https://github.com/tailscale/tailcat) at commit
-`c04c5afee401df40e620db8ae108e957ae07bcd9` (2026-08-27).
+Thư mục này chứa lõi mạng của [`tailscale/tailcat`](https://github.com/tailscale/tailcat) tại commit `c04c5afee401df40e620db8ae108e957ae07bcd9`, ngày 27/08/2026. Đây là thành phần Croc kế thừa; Multi-Relay không dùng nó để thay thế hai relay dữ liệu.
 
-Imported upstream files:
+Các file nhập từ upstream: `LICENSE`, `disco.go`, `pickregion.go`, `pickregion_js.go`, `tailcat.go`, `wire.go`, `export_test.go`, `tailcat_test.go`, `wire_test.go`. Không nhập CLI, SSH standalone, README nhúng, demo web, ảnh, Nix, module và cấu hình repository. Croc dùng trực tiếp lớp mạng/wire, không công bố giao thức standalone của Tailcat.
 
-- `LICENSE`
-- `disco.go`
-- `pickregion.go`
-- `pickregion_js.go`
-- `tailcat.go`
-- `wire.go`
-- `export_test.go`
-- `tailcat_test.go`
-- `wire_test.go`
+## Các sửa đổi cục bộ
 
-The CLI, SSH support, README embedding, web demo, image, Nix files, module files,
-and repository configuration are intentionally omitted. Croc uses the Tailcat
-networking and wire layers directly and does not expose Tailcat's standalone
-wire protocol.
+| File | Thay đổi |
+|---|---|
+| `tailcat.go` | Thêm `Server.StartContext` để hủy tìm DERP map theo hạn thiết lập 30 giây; `Start` vẫn gọi bằng background context. Mô tả gói bỏ tuyên bố SSH server standalone không được nhập vào Croc |
+| `croc_authorization.go` | Địa chỉ Tailcat xác định từ node key, ràng buộc vai trò lời mời với nguồn tunnel; `RemoveAllowedClient` thu hồi key dùng một lần |
+| `croc_status.go` | Đọc trạng thái direct/DERP và tổng byte cuối |
+| `tailcat.go`, `pickregion.go`, `pickregion_js.go`, `wire.go` | Backport thay ID region từ commit `93727442357477eed62e939327dff26c648aabd1`: mạng dùng `tailcfg.DERPRegionID`, kiểu wire độc lập dùng `int64`, giữ mã hóa CBOR/JSON số |
+| `tailcat.go` | Tương thích callback trả `wgcfg.PeerConfig`, theo commit `522df6f59825dc8da3a1fbcaaf4e549594d3e458`; chỉ đặt `AllowedIPs`, preshared key tùy chọn để zero |
+| `tailcat_test.go` | Test thu hồi client |
+| `croc_compat_test.go` | Test blob kết nối cũ, region ID 64 bit, JSON số và cấu hình peer |
 
-## Croc-local changes
-
-- `tailcat.go`: `Server.StartContext` is a minimal variant of `Server.Start`
-  that lets croc's coordinated 30-second setup deadline cancel DERP-map
-  discovery. `Start` retains upstream behavior by calling it with a background
-  context. Its package overview omits the standalone Tailcat SSH-server claim,
-  because croc does not import that CLI integration.
-- `croc_authorization.go`: exposes the deterministic Tailcat address for a node
-  key so croc can bind an authenticated invitation role to its tunnel source,
-  and adds `Server.RemoveAllowedClient` so one-time client keys can be revoked.
-- `croc_status.go`: adds a client status accessor for direct/DERP path
-  transitions and final byte reporting.
-- `tailcat.go`, `pickregion.go`, `pickregion_js.go`, `wire.go`: backport the
-  DERP region ID migration from upstream commit
-  [`93727442357477eed62e939327dff26c648aabd1`](https://github.com/tailscale/tailcat/commit/93727442357477eed62e939327dff26c648aabd1).
-  Networking uses `tailcfg.DERPRegionID`; the independent wire types use
-  `int64`, preserving existing CBOR encodings and numeric JSON fields.
-- `tailcat.go`: adapt the peer configuration callback to return
-  `wgcfg.PeerConfig`, following the API migration in upstream commit
-  [`522df6f59825dc8da3a1fbcaaf4e549594d3e458`](https://github.com/tailscale/tailcat/commit/522df6f59825dc8da3a1fbcaaf4e549594d3e458).
-  Only `AllowedIPs` is populated; the optional preshared key stays zero.
-- `tailcat_test.go`: includes croc's client revocation regression test.
-- `croc_compat_test.go`: verifies historical connection blobs, 64-bit region
-  IDs, numeric JSON display, and peer configuration compatibility.
-
-`SOURCE_HASHES.sha256` records SHA-256 hashes of the exact original upstream
-files before local patches. These hashes retain the snapshot's provenance;
-selective compatibility backports do not change the recorded snapshot commit.
-The patched networking source hashes are listed below.
+`SOURCE_HASHES.sha256` ghi hash **file upstream chưa vá** để giữ nguồn gốc snapshot. Backport không đổi commit gốc đã ghi. Các hash source đã vá được bản ghi trước lưu như sau:
 
 ```text
 b35b0c74dd88209210756d72e0c9413b8f53078cdf8c57d7cf3b569336fa6af3  tailcat.go
@@ -58,19 +25,12 @@ b35b0c74dd88209210756d72e0c9413b8f53078cdf8c57d7cf3b569336fa6af3  tailcat.go
 9c188c59c09aa67ab5d96d2c95eeeadc46e5e6258a9ef52a648d87464fe6e91b  pickregion_js.go
 ```
 
-Croc uses the stable Tailscale module pinned in `go.mod` instead of Tailcat's
-pre-release Tailscale pseudo-version. Builds require Go 1.27.3 or newer. The
-gVisor dependency remains pinned to the Go-compatible snapshot at
-`v0.0.0-20260926034703-66ed76bcb72f`.
+Phụ thuộc hiện tại lấy từ `go.mod`: cần Go 1.27.3 trở lên, `tailscale.com v1.104.6`, `gvisor.dev/gvisor v0.0.0-20261112101947-136968485ee1` tại mốc rà soát tài liệu. Khi module đổi, kiểm tra lại tương thích thay vì suy ra từ các phiên bản lịch sử.
 
-## Updating
+## Khi cập nhật snapshot
 
-1. Select and record an immutable upstream Tailcat commit.
-2. Download the source archive and verify its commit identity.
-3. Re-copy only the files listed above, preserving `LICENSE`.
-4. Regenerate `SOURCE_HASHES.sha256` from the unmodified upstream files.
-5. Reapply and review the documented croc-local changes and compatibility
-   backports, refresh the patched source hashes above, and keep croc-only
-   additions in `croc_*.go` where possible.
-6. Run `go test ./internal/tailcat ./src/tailcattransport`, the focused race
-   tests, `go test ./...`, and croc's release cross-build matrix.
+1. Chọn và ghi commit upstream bất biến; kiểm tra nguồn tải đúng commit.
+2. Chép lại đúng danh sách file trên, giữ `LICENSE`.
+3. Tạo lại `SOURCE_HASHES.sha256` từ file gốc chưa sửa.
+4. Áp lại và rà soát bản vá cục bộ; cập nhật hash file đã vá. Giữ phần chỉ dùng cho Croc trong `croc_*.go` khi phù hợp.
+5. Chạy `go test ./internal/tailcat ./src/tailcattransport`, race test trọng tâm, hồi quy và ma trận build nền tảng. Ghi rõ lỗi môi trường/loại trừ, không coi build chéo là runtime native.

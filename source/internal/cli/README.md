@@ -1,11 +1,5 @@
-# croc CLI framework
+# Bộ xử lý lệnh CLI của Croc
 
-This package is derived from `github.com/schollz/cli/v2` v2.2.1, which in
-turn is based on urfave/cli and is distributed under the MIT license included
-in this directory.
+Gói này phát triển từ `github.com/schollz/cli/v2` v2.2.1, vốn dựa trên urfave/cli. Giữ giấy phép MIT đi kèm trong thư mục.
 
-It keeps the parsing behavior and the subset of the API used by croc. Help and
-fish-completion output are rendered directly instead of through
-`text/template`. Dynamic template method calls disable method dead-code
-elimination across a Go binary, so avoiding them materially reduces the size
-of both `croc` and `croc-web` without removing CLI features.
+Gói giữ cách phân tích tham số và các API Croc sử dụng. Nội dung help và completion cho Fish được tạo trực tiếp thay vì qua `text/template`. Gọi phương thức động trong template cản Go loại mã không dùng, nên cách này giảm kích thước `croc` và `croc-web` mà vẫn giữ các tính năng CLI.

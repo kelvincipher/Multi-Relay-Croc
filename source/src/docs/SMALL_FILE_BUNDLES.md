@@ -1,144 +1,58 @@
-# Automatic small-file bundles
+# Tự động gộp các file nhỏ
 
-Direct transfers can spend more time requesting individual small files than
-sending their contents. `small-file-bundles-v1` requests several original
-manifest entries together and sends their raw concatenated bytes through the
-existing data connections. The manifest remains the authority for every name,
-path, size, hash, permission, timestamp, and progress entry.
+Đây là cơ chế kế thừa của đường truyền Croc thông thường. **Multi-Relay không thương lượng cơ chế gộp này**; giới hạn file tối thiểu của Multi-Relay vẫn áp dụng từng file.
 
-## Selection
+Gộp file giúp giảm số lượt yêu cầu điều khiển khi có nhiều file nhỏ. `small-file-bundles-v1` gửi các nội dung nối tiếp qua kết nối dữ liệu hiện có; manifest gốc vẫn quyết định tên, đường dẫn, kích thước, hash, quyền, thời gian và tiến độ từng file.
 
-Both PAKE feature lists must advertise `small-file-bundles-v1`. The encrypted
-sender manifest must also include that feature and valid `BundleLimits` with
-`maxBytes` and `maxFiles`. The same metadata is carried in the chunked manifest
-header. Browser handshakes advertise only this implemented extension.
+## Khi nào được gộp?
 
-| Limit | Value |
-| --- | ---: |
-| Maximum eligible file | 1 MiB |
-| Minimum requested members | 4 |
-| Maximum members | 128 |
-| Native payload | 32 MiB |
-| Browser payload | 8 MiB |
+Hai peer phải quảng bá khả năng trong PAKE và manifest mã hóa phải có `BundleLimits` hợp lệ. Giá trị thực tế là giới hạn nhỏ hơn của hai đầu, tính trên byte chưa nén.
 
-### Native file bundles
+| Giới hạn | `small-file-bundles-v1` | `native-file-bundles-v2` |
+|---|---|---|
+| File đủ điều kiện | File thường, không rỗng, tối đa 1 MiB, hash `xxhash` | File thường đã chuẩn bị, tới giới hạn payload |
+| Số file tối thiểu | 4 | 4 |
+| Số file tối đa | 128 | 1.024 |
+| Payload native | 32 MiB | 32 MiB |
+| Payload trình duyệt | 8 MiB | Không thương lượng v2 trong bản trình duyệt được mô tả |
 
-Native clients also advertise `native-file-bundles-v2` in the authenticated
-PAKE feature lists. When both peers support it, the encrypted sender manifest
-advertises that feature and limits of 32 MiB and 1,024 members. The receiver
-rejects expanded limits without the negotiated capability. Peers without this
-feature, including current browsers, retain the table above and the original
-one-MiB eligibility rule.
+V2 được thương lượng riêng ở hai client native. Nó có thể gộp file rỗng cùng dữ liệu không rỗng; cả nhóm rỗng dùng cách xử lý file rỗng cũ. Peer thiếu khả năng mở rộng vẫn dùng giới hạn v1. File trên 32 MiB truyền riêng.
 
-The native extension permits prepared regular files up to the effective
-payload limit, including empty members alongside nonempty data. An entirely
-empty group uses ordinary empty-file handling rather than a zero-byte data
-unit. The control messages, chunk validation, per-member hashes, and lifecycle
-barriers are unchanged. The payload still occupies at most 32 MiB, with at most
-32 MiB of staged member contents, and requests remain bounded to 16 KiB.
+Lập nhóm theo thứ tự manifest, dừng khi gặp file không đủ điều kiện hoặc chạm giới hạn. Nhóm còn dưới bốn file dùng yêu cầu riêng. File đích không đổi được bỏ qua trước khi gộp; ghi đè và tiếp tục file dở dùng đường truyền riêng. File đổi sang tên đích mới có thể được gộp.
 
-Native staging flushes independent files with at most 32 workers. Each file is
-still synchronized, and every worker finishes before any publication or cleanup.
-Publication remains ordered and refuses destinations that appeared after
-preflight. A fresh, interrupted native bundle restarts as a unit; existing
-partial destinations retain the individual-file resume path. Files larger than
-32 MiB also retain individual-file transfers.
+Symlink, thư mục rỗng, archive tạm, hash khác, văn bản, stdout, xác nhận phía gửi, stored transfer và SSH giữ cách xử lý cũ. Thông tin/giới hạn/hash hoặc ghi dữ liệu sai làm phiên thất bại.
 
-The effective limits are the minimum of both endpoints' limits. Sizes refer to
-uncompressed bytes. Planning follows logical manifest order and stops at an
-ineligible file or a byte/member limit. A leftover group of fewer than four
-requested members uses individual requests. Unchanged native destinations are
-skipped before grouping. Overwrite and partial-file resume decisions stay on
-the individual path; a file renamed to a fresh destination can join a bundle.
-Individual and bundle planning share destination preflight. Only user consent
-and accepted destination names are retained; disk contents are checked again
-after individual reception and on reconnect. Generated names avoid both disk
-entries and all reserved portable manifest paths.
+## Giao thức và vòng đời
 
-For `small-file-bundles-v1`, eligible entries are prepared, nonempty regular
-files of at most one MiB with an exact `xxhash` wire digest. The native extension
-described above widens that eligibility. Empty directories, symlinks, temporary
-archives, other hash modes, text, stdout, sender confirmation, stored transfers,
-and SSH retain their existing behavior. Capability absence selects the original
-protocol. Invalid limits, messages, hashes, source snapshots, and destination
-writes fail the transfer.
+JSON bên trong khung điều khiển mã hóa tối đa 16 KiB. ID dương 32 bit tăng trong mỗi lần thử, đặt lại khi kết nối lại.
 
-## Control and data
+| Thông điệp | Nội dung |
+|---|---|
+| `bundle-request` | `id`, `indices` có thứ tự, `limits`, `MachineID`, `ReconnectVersion`, có thể có `ExternalIP` |
+| `bundle-offer` | ID khớp, `size`, hash XXH64 8 byte dạng base64, `compressed` |
+| `bundle-ready` | ID khớp, bên nhận sẵn sàng |
+| `bundle-done` | ID khớp, đã kiểm tra và lưu các file |
+| `bundle-closed` | ID khớp, worker gửi đã kết thúc |
 
-The existing encrypted control envelope carries five operations. Each inner
-JSON document is bounded to 16 KiB before its contents are parsed. A positive
-32-bit ID increases monotonically within an attempt and resets on reconnect.
+Trình tự: yêu cầu → chuẩn bị/offer → ready → dữ liệu → kiểm tra/lưu file → done → chờ worker gửi → closed. Chỉ một bundle hoạt động; không nhận yêu cầu mới hoặc kết thúc phiên trước `closed`. ID dùng lại, index trùng/sai, offer không khớp, thông điệp ngoài lượt hoặc hoàn tất file kiểu cũ giữa bundle đều bị từ chối. Thông điệp không chứa đường dẫn đích.
 
-| Operation | Inner JSON |
-| --- | --- |
-| `bundle-request` | `id`, ordered `indices`, receiver `limits`, `MachineID`, `ReconnectVersion`, optional `ExternalIP` |
-| `bundle-offer` | matching `id`, exact `size`, base64 eight-byte XXH64 `hash`, `compressed` |
-| `bundle-ready` | matching `id` |
-| `bundle-done` | matching `id` |
-| `bundle-closed` | matching `id` |
+Payload nối nội dung theo thứ tự yêu cầu; offset bằng tổng kích thước các file trước. Giữ chunk 32 KiB, offset little endian 8 byte đã mã hóa, pool kết nối, dò nén và giới hạn upload hiện có. Máy nhận kiểm tra độ dài/alignment chính xác và chunk duy nhất. Tiến độ chuyển từ vùng payload về từng file gốc; chỉ báo hoàn tất sau khi lưu file.
 
-The sequence is request, prepare/offer, ready, transfer, verify, commit members,
-done, join sender workers, closed. Only one bundle is active. No next request or
-session completion may begin before closed. Legacy file-completion messages
-during a bundle, unsolicited operations, reused IDs, invalid indices, duplicate
-indices, and mismatched offers are errors. Destination paths are never included
-in these messages.
+## Lưu tạm và khôi phục
 
-Payload bytes are the member contents in request order. Offsets are prefix sums
-of manifest sizes. The data engine keeps its 32 KiB chunks, encrypted eight-byte
-little-endian offsets, connection pool, compression sampling, buffer reuse, and
-upload limiter. Receivers require exact alignment and expected chunk length,
-reject duplicates, and count unique chunks. Compression is sampled from the
-concatenation and communicated in the offer; the global compression switch
-still applies.
+Máy gửi native có spool riêng tối đa 32 MiB, kiểm tra định danh nguồn trước/sau khi sao chép và hash từng file theo manifest. Máy nhận giữ payload cùng file staging tối đa 64 MiB. Mọi hash phải đúng trước khi công bố file đích.
 
-The control owner manages lifecycle transitions. Data workers receive immutable
-unit state. Before closed, the sender detaches the active unit under the same
-lock that admits late workers, then joins its workers. Logical progress maps
-unique payload ranges back to original members. Completion follows destination
-commit, once per original file.
+Thao tác đích dùng receive-root, kiểm tra đường dẫn, xung đột portable và symlink. Công bố bằng hard link không ghi đè, từ chối file vừa xuất hiện sau kiểm tra. Nếu filesystem không hỗ trợ hard link hoặc đích ở mount khác thì dùng truyền từng file. Quyền, I/O và dọn tạm lỗi vẫn là lỗi; áp dụng quyền/thời gian cho file staging. Native có tối đa 32 worker ghi file độc lập, nhưng phải kết thúc tất cả trước công bố/dọn dẹp.
 
-## Destinations and recovery
+Trình duyệt tạo Blob gửi có giới hạn; payload nhận tối đa 8 MiB. Chỉ sau xác minh payload và từng file mới ghi qua `ReceiveDestination`/`ReceiveSink`. Tải từng file được giãn nhịp để Chromium không bỏ loạt download. Không cần WASM hoặc thư viện archive.
 
-The native sender holds one private temporary spool, at most 32 MiB. It checks
-source identity before and after each copy and compares copied member hashes
-with the original manifest. The receiver holds one bounded payload plus one
-staged member set, at most 64 MiB in total. It verifies the payload and every
-member before publishing anything. Staging and publication use the receive-root
-abstraction. Publication rechecks portable path collisions and symlink rules,
-and an atomic no-replace link refuses destinations that appeared after
-preflight. Before requesting a bundle, a cached per-directory probe checks
-root-to-destination publication. Filesystems without hard-link support and
-destinations on separate mounts use individual transfers. Permission, I/O, and
-cleanup failures remain errors. Permissions and timestamps are applied to
-staged native files.
+Khi hủy/mất kết nối, đóng worker và dọn dữ liệu tạm. Dọn thất bại vẫn giữ quyền sở hữu tài nguyên và chặn đơn vị kế tiếp/reconnect. File đã lưu xong được giữ. Reconnect thương lượng lại và kiểm tra đích: bundle dở được truyền lại cả đơn vị; file lớn hoặc đích đã có một phần dùng cơ chế resume riêng.
 
-The browser builds an outgoing bounded Blob from the selected File objects. Its
-receive sink holds at most 8 MiB of payload. After payload/member verification,
-each file goes through its ordinary `ReceiveDestination` and `ReceiveSink`.
-Folder writes, collision confirmation, duplicate download names, and individual
-downloads keep their existing meaning. Individual download clicks are paced to
-avoid Chromium dropping a burst. Bundle buffers are released after commit or
-failure. File transfers require no WASM or archive dependency.
+## Kiểm chứng
 
-Cancellation, disconnect, and terminal failure close workers and remove private
-payload/staging files. A failed discard retains resource ownership, reports an
-error, and blocks the next unit and reconnect. Already committed members remain. Native reconnect
-renegotiates capabilities and recomputes the plan; retained destination names
-are associated with validated logical file metadata, and normal preflight
-checks their contents again. An unfinished bundle restarts. Large-file resume
-and browser manual retry continue using their existing behavior.
+Fixture chung: `testdata/bundles/v1.json` cho Go/TypeScript. Test bao phủ planner, offset/hash/giới hạn, nguồn đổi, dữ liệu hỏng, xung đột đích, hủy, cleanup, danh tính khi reconnect và callback hoàn tất đúng một lần.
 
-## Verification
-
-`testdata/bundles/v1.json` supplies shared Go/TypeScript planner, payload, offset,
-XXH64, limit, and invalid-request fixtures. Native tests also cover source
-mutation, corrupt payloads/members, publication conflicts, cancellation,
-preflight decisions, reconnect identity, and cleanup. Browser tests cover bounded
-sinks, verification before destination creation, committed prefixes after a
-write failure, and exactly-once completion callbacks.
-
-Run the checks from the repository root:
+Chạy từ `source/`:
 
 ```sh
 go test ./... ./web/testdata/oracle
@@ -146,42 +60,21 @@ go test -race ./src/croc ./src/receivefs ./src/message
 npm --prefix web test
 npm --prefix web run typecheck
 npm --prefix web run test:e2e
-```
-
-Build real pre-extension clients and run the native matrix outside the checkout:
-
-```sh
 python3 scripts/test-bundle-compatibility.py --artifacts /tmp/croc-bundle-compat
 ```
 
-The script archives the fixed pre-PR commit
-`ebcdc31b413991e4892260b9f43697eb1797f7ca`, builds its executable, and checks
-both old/new directions plus new/new with 3, 4, and 256 files. It retains logs,
-bundle-message counts, and independent path/size/SHA-256 manifests.
+Script build client trước mở rộng tại `ebcdc31b413991e4892260b9f43697eb1797f7ca`, thử hai chiều với 3, 4 và 256 file, giữ log và manifest SHA-256 độc lập. Trong fork này cần bảo đảm harness chọn cấu hình/đường truyền Croc cũ phù hợp, không dùng cặp cloud nhúng để đánh giá bundle.
 
-For the browser matrix, install the frozen tree's npm dependencies and build its
-embedded site, then point the current E2E stack at those artifacts:
+Để thử trình duyệt với client đã đóng băng:
 
 ```sh
 npm --prefix /tmp/croc-bundle-compat/frozen-ebcdc31b/web ci
 npm --prefix /tmp/croc-bundle-compat/frozen-ebcdc31b/web run embed
 CROC_E2E_FROZEN_SOURCE=/tmp/croc-bundle-compat/frozen-ebcdc31b \
 CROC_E2E_OLD_BINARY=/tmp/croc-bundle-compat/bin/old \
-  npm --prefix web run test:e2e -- \
-  --grep 'small-file bundles|frozen bundle compatibility'
+  npm --prefix web run test:e2e -- --grep 'small-file bundles|frozen bundle compatibility'
 ```
 
-These environment variables configure the test harness only. They add no
-transfer settings. Chromium, Firefox, and WebKit run actual individual-download
-checks, real folder writes through browser file handles, repeated transfers,
-and old-client compatibility. Test instrumentation records control operation
-types before encryption and asserts that old-peer sessions emit no bundle
-messages. Routine CI runs bundle unit/race checks on Linux and focused native
-checks inside the existing macOS/Windows portability jobs. The Linux job also
-runs the browser unit suite. Real frozen-client builds and the three-engine
-browser matrix run when **CI → Run workflow** is requested manually, avoiding
-duplicate builds and browser installation on each push or pull request.
+Các biến trên chỉ cấu hình harness. Peer cũ không được nhận thông điệp bundle. Bộ kiểm tra Chromium/Firefox/WebKit thử download, ghi thư mục và retry. Theo cấu hình CI được ghi ở đợt upstream, matrix client đóng băng/trình duyệt chạy qua **CI → Run workflow**; không coi mô tả này là kết quả Actions mới của fork.
 
-See [measurements and reproduction steps](SMALL_FILE_BUNDLES_BENCHMARKS.md) for
-the controlled latency gate, source/video comparisons, WAN results, and storage
-audit.
+Số liệu và giới hạn phép đo ở [SMALL_FILE_BUNDLES_BENCHMARKS.md](SMALL_FILE_BUNDLES_BENCHMARKS.md).

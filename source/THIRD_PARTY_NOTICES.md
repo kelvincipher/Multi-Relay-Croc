@@ -1,15 +1,12 @@
-# Third-Party Notices
+# Thông báo thành phần bên thứ ba
 
-The in-tree Tailcat transport and its direct runtime dependencies are distributed
-under the licenses below. Transitive dependency notices remain available in
-their respective Go modules.
+Tailcat tích hợp và các phụ thuộc trực tiếp được phân phối theo giấy phép bên dưới. Thông báo của phụ thuộc gián tiếp nằm trong module Go tương ứng. Phần giải thích dùng tiếng Việt; nguyên văn giấy phép và thông báo bản quyền được giữ để bảo toàn điều khoản gốc.
 
-## Tailcat snapshot and tailscale.com v1.104.1
+Các số phiên bản trong thông báo ban đầu là mốc lịch sử của bản tích hợp. Phiên bản phụ thuộc hiện tại lấy từ `go.mod`/`go.sum`; không dùng file này làm danh mục khóa phiên bản.
 
-Tailcat is vendored from tailscale/tailcat commit
-`c04c5afee401df40e620db8ae108e957ae07bcd9`. Both the snapshot and
-`tailscale.com v1.104.1` use the BSD 3-Clause License. The snapshot includes
-compatibility backports documented in `internal/tailcat/UPSTREAM.md`.
+## Bản sao Tailcat và tailscale.com v1.104.1 tại mốc thông báo
+
+Tailcat được sao chép từ commit `c04c5afee401df40e620db8ae108e957ae07bcd9` của tailscale/tailcat. Bản sao và module Tailscale nêu tại mốc này dùng BSD 3-Clause. Các bản vá tương thích được ghi trong [UPSTREAM.md](internal/tailcat/UPSTREAM.md).
 
 BSD 3-Clause License
 
@@ -40,9 +37,9 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## gvisor.dev/gvisor v0.0.0-20260224225140-573d5e7127a8 and go4.org/mem
+## gvisor.dev/gvisor v0.0.0-20260224225140-573d5e7127a8 và go4.org/mem
 
-These components use the Apache License 2.0.
+Các thành phần này dùng Apache License 2.0.
 
 
                                  Apache License
@@ -249,7 +246,7 @@ These components use the Apache License 2.0.
 
 ------------------
 
-Some files carry the following license, noted at the top of each file:
+Một số file có giấy phép sau, được ghi ở đầu file:
 
    Permission is hereby granted, free of charge, to any person obtaining a copy
    of this software and associated documentation files (the "Software"), to deal
@@ -271,7 +268,7 @@ Some files carry the following license, noted at the top of each file:
 
 ------------------
 
-Some files carry the "BSD" license, noted at the top of each file:
+Một số file có giấy phép BSD sau, được ghi ở đầu file:
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are met:
@@ -323,7 +320,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## @xterm/xterm v6.0.0 and @xterm/addon-fit v0.11.0
+## @xterm/xterm v6.0.0 và @xterm/addon-fit v0.11.0
 
 MIT License
 

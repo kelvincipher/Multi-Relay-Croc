@@ -1,69 +1,46 @@
-# Testing
+# Kiểm tra các hành vi Croc kế thừa
 
-## Transfer Update Checks
+Các ví dụ ở đây dành cho Croc cũ/legacy. Kiểm thử hai relay của dự án nằm trong [TESTING.md cấp source](../../TESTING.md).
 
-Send- and receive-side release checks are normally cached for 24 hours. Set
-`CROC_DO_CHECK=1` to bypass a fresh cache, wait for a release request before the
-transfer starts, and report whether a newer release is available:
+## Kiểm tra cập nhật
 
-```bash
-CROC_DO_CHECK=1 croc send file.txt
-```
-
-The override waits up to two seconds for the request and reports when the current
-version is already latest or when the check is unavailable. It does not display
-a notice under `--quiet` or turn update-check failures into errors.
-
-Set `CROC_DO_CHECK=0` to skip the check entirely. Croc then makes no release
-request, neither reads nor writes `version-check.json`, and shows no update
-notice:
+Fork mặc định tắt thông báo upstream. `CROC_DO_CHECK=1` chủ động kiểm tra, bỏ qua cache 24 giờ và chờ tối đa hai giây trước khi truyền; lỗi kiểm tra không làm thất bại phiên, `--quiet` vẫn không hiển thị thông báo. Không đồng nghĩa được cài upstream vào fork.
 
 ```bash
-CROC_DO_CHECK=0 croc send file.txt
+CROC_DO_CHECK=1 croc send file.zip
+CROC_DO_CHECK=0 croc send file.zip
 ```
 
-`--no-update-check` and `CROC_NO_UPDATE_CHECK=1` also skip it, and `--remember` on
-a regular send or receive keeps that setting. `CROC_DO_CHECK=1` forces a check over
-any of them.
+Dùng file trên 32.768 byte nếu gửi bằng mặc định Multi-Relay. `CROC_DO_CHECK=0` không gửi yêu cầu, không đọc/ghi `version-check.json`. `--no-update-check`/`CROC_NO_UPDATE_CHECK=1` cũng tắt trừ khi bị `CROC_DO_CHECK=1` chủ động ghi đè. `update --check` là thao tác đọc riêng; `update`/`upgrade` cài upstream bị fork chặn.
 
-`croc update --check` is unaffected.
+## Thử reconnect một relay local
 
-## Local Reconnect Interruptions
-
-Use three terminals to run a local relay, receiver, and sender. From the repository root, build the binary and start a local relay in the first terminal:
+Đây không phải full-pair failover. Cần file lớn tại `/tmp/croc-big.bin`, terminal riêng và công cụ `ss`. Chạy từ `source/`:
 
 ```bash
-go build -o ./bin/croc && ./bin/croc relay --ports 9009,9010
+go build -o /tmp/croc-legacy-test .
+/tmp/croc-legacy-test relay --host 127.0.0.1 --ports 9009,9010
 ```
 
-In the second terminal, start the receiver:
+Máy nhận, trong thư mục thử nghiệm mới để tránh ghi đè dữ liệu khác:
 
 ```bash
-rm -rf croc-big.bin && ./bin/croc --debug --yes --overwrite --relay 127.0.0.1:9009 test-reconnect-code
+CROC_SECRET=test-reconnect-code /tmp/croc-legacy-test --single-relay --relay 127.0.0.1:9009 --debug --yes
 ```
 
-In the third terminal, start the sender:
+Máy gửi:
 
 ```bash
-./bin/croc --relay 127.0.0.1:9009 --throttleUpload 512K --no-compress send --code test-reconnect-code --no-local --no-multi /tmp/croc-big.bin
+/tmp/croc-legacy-test --single-relay --relay 127.0.0.1:9009 --throttleUpload 512K --no-compress send --code test-reconnect-code --no-local --no-multi /tmp/croc-big.bin
 ```
 
-While the transfer is running, interrupt one active socket.
+Mã cố định chỉ dùng cho thử local. Nếu cấu hình riêng đang được chọn qua `CROC_MULTIRELAY_CONFIG`, loại biến đó khỏi shell thử để không xung đột với `--single-relay`.
 
-For a data-channel drop:
+Khi đang truyền, ngắt socket dữ liệu hoặc điều khiển:
 
 ```bash
 sudo ss -K dst 127.0.0.1 dport = :9010
-```
-
-For a control-channel drop:
-
-```bash
 sudo ss -K dst 127.0.0.1 dport = :9009
 ```
 
-If no connection is killed, inspect the active croc sockets and adjust the port:
-
-```bash
-sudo ss -tnp | grep croc
-```
+Chỉ thực hiện với tiến trình thử nghiệm được phép gián đoạn. Dùng `sudo ss -tnp` để xác định đúng socket nếu cổng khác. Kiểm tra chương trình tiếp tục hoặc báo lỗi đúng, rồi so sánh hash file hoàn tất. Hai lệnh ngắt là hai tình huống thử riêng.

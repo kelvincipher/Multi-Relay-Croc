@@ -1,106 +1,47 @@
-# Distribution preparation
+# Chuẩn bị recipe cho các bản phân phối Linux
 
-These are local candidate recipes and review materials, not submitted updates.
-Use the [status table](status.md) to distinguish completed checks from blockers.
-The upstream DEB/RPM workflow can proceed independently of repository acceptance.
-Current source builds require Go 1.27.3 or newer. Compiler versions in the
-validation records below describe the v11.5.2 candidates that were tested.
+Đây là tài liệu **kế thừa upstream**, ghi công việc với candidate v11.5.2; không phải gói Multi-Relay đã được distro chấp nhận. Source hiện tại cần Go 1.27.3 trở lên. Các phiên bản compiler/kết quả dưới đây thuộc mốc lịch sử trong [status.md](status.md).
 
-## Recipe placement
+## Đặt recipe ở đâu?
 
-| Directory | Destination in the distro source tree |
+| Thư mục | Vị trí/đầu mối lịch sử |
 |---|---|
-| `arch/` | Existing croc packaging repository, with `croc.1` next to `PKGBUILD` |
-| `alpine/` | `community/croc/` in aports; follow existing MR 107977 |
-| `void/` | `template` in `srcpkgs/croc/`, manual in `srcpkgs/croc/files/`, both patches in `srcpkgs/croc/patches/`; follow PR 62515 |
-| `nix/` | `pkgs/by-name/cr/croc/`; follow PR 562700 rather than opening a duplicate version update |
-| `gentoo/` | Ebuild, Manifest, and metadata in `net-misc/croc/`; manual and both patches in `net-misc/croc/files/` |
-| `fedora/` | Follow review 2432373; includes a checked vendoring configuration and license report |
-| `opensuse/` | Development OBS package; source archive and manual are `Source0` and `Source1` |
-| `debian/` | `debian/` in an unpacked upstream source tree; dependency list is still incomplete |
+| `arch/` | Repository đóng gói Croc, `croc.1` cạnh `PKGBUILD` |
+| `alpine/` | `community/croc/` trong aports; MR 107977 |
+| `void/` | `srcpkgs/croc/`, manual trong `files/`, patch trong `patches/`; PR 62515 |
+| `nix/` | `pkgs/by-name/cr/croc/`; PR 562700 |
+| `gentoo/` | `net-misc/croc/`; manual/patch trong `files/` |
+| `fedora/` | Review 2432373; cấu hình vendor và báo cáo giấy phép |
+| `opensuse/` | Gói OBS phát triển, source/manual là `Source0`/`Source1` |
+| `debian/` | Thư mục `debian/` trong source đã giải nén; dependency chưa hoàn chỉnh |
 
-The manual is copied into recipes because v11.5.2 does not contain it. Future
-updates can install it from `packaging/croc.1` once that file is released.
-The identical `completions.patch` and `package-update.patch` backport the upstream
-Bash/Zsh fixes and package-managed update guard to v11.5.2. Drop each patch once
-the source release contains it. RPM recipes place them beside their spec and
-other source files; Void uses its `patches/` directory and Gentoo its `files/`.
-The distro recipes preserve existing architecture policy. Arch retains epoch 1
-and its PIE/external-linker flags. Alpine retains `arch="all"` and its existing
-update-notification patch, including that patch's skipped notification tests.
-Void retains the orphaned maintainer field. Gentoo retains its four unstable
-keywords. No candidate adds a running background service.
+Candidate v11.5.2 chưa có man page nên recipe mang bản sao. Khi bản source phát hành đã chứa `packaging/croc.1`, cài từ đó. `completions.patch` và `package-update.patch` đưa sửa Bash/Zsh và chặn updater cho gói quản lý bởi distro về v11.5.2; bỏ mỗi patch khi release nguồn đã có sửa tương ứng.
 
-## Debian and unbundled Go dependencies
+Giữ chính sách kiến trúc sẵn có: Arch epoch 1 và PIE/external linker; Alpine `arch="all"` và patch thông báo cập nhật; Void trường maintainer orphan; Gentoo bốn keyword chưa ổn định. Candidate không thêm dịch vụ relay nền.
 
-The reviewed [pkg.haus packaging](https://github.com/pkghaus/packages/tree/master/croc)
-already tracks 11.5.2 and provides useful install, smoke-test, and manual-generation
-work. Its build enables automatic toolchain downloads and does not use dh-golang.
-Its historical version-restamping workaround should not be copied: release tags
-now contain the requested version. No pkg.haus code was copied into this candidate.
+## Debian và dependency không vendor
 
-The Debian candidate uses dh-golang, `GOTOOLCHAIN=local`, and GOPATH mode so it
-does not quietly fetch or vendor missing libraries. It can produce a source
-package, but is **not yet buildable for official inclusion**: its Build-Depends
-must be expanded after each library has a verified Debian package and compatible
-version. The recorded 2026-09-13 Debian sid index has `golang-1.27` 1.27.1-2
-and `golang-defaults` 2:1.27~1. The trixie source-package check used Go 1.24 and
-could not build it.
+Bản [pkg.haus](https://github.com/pkghaus/packages/tree/master/croc) được hồ sơ gốc dùng tham khảo cho cài đặt/test/manual; không chép mã của nó. Không chép workaround sửa lại phiên bản cũ vì tag phát hành đã chứa phiên bản.
 
-`cli-dependencies.json` records 53 module versions used by the Linux CLI with CGO
-disabled. `go-dependencies.json` records all 632 entries from `go list -m all`,
-including modules needed for other packages, tests, and optional dependency paths.
-The module graph is not a list of 632 linked libraries. Neither inventory is a
-claim that those modules are already packaged by Debian.
+Candidate Debian dùng dh-golang, `GOTOOLCHAIN=local`, GOPATH để không âm thầm tải/vendor thư viện. Tạo được source package nhưng **chưa build đủ điều kiện vào kho chính thức**: cần xác minh các package/version rồi điền `Build-Depends`.
 
-`debian-dependencies.json` maps 45 of those 53 modules to candidates in the
-2026-09-13 sid source index using its `Go-Import-Path` metadata. Eight have no
-exact metadata match, which requires further investigation rather than proving
-that no usable package exists. Candidate versions and binary package names are
-recorded for comparison. None of these matches establishes API compatibility.
-Reproduce the mapping with `map-debian.py --sources Sources.xz --date YYYY-MM-DD
---output debian-dependencies.json` using the official sid source index.
+| Danh mục | Nội dung tại mốc lịch sử |
+|---|---|
+| `cli-dependencies.json` | 53 module dùng bởi CLI Linux khi tắt CGO |
+| `go-dependencies.json` | 632 entry module graph, gồm test và đường phụ thuộc tùy chọn |
+| `debian-dependencies.json` | 45/53 module khớp metadata `Go-Import-Path` trong sid ngày 13/09/2026 |
 
-For each module, map the import path to a Debian source and `-dev` binary package,
-compare its version and patches with the tagged `go.mod`/`go.sum`, package missing
-modules in dependency order, and record licensing. Pay particular attention to
-the Tailscale/gVisor dependency chain and pseudo-versions. Populate Build-Depends,
-then run sbuild, lintian, and autopkgtest with network access disabled. Do not
-change the upstream dependency versions or remove CLI features to make a build
-pass. The existing test suite adds dependencies beyond the linked CLI inventory.
+632 entry không phải 632 thư viện liên kết. Tám import chưa khớp metadata không chứng minh không có package dùng được. Khớp tên cũng không chứng minh tương thích API. Chỉ số sid ngày đó ghi Go 1.27.1-2; kiểm tra source trên trixie dùng Go 1.24 không build được candidate.
 
-The sponsorship route to investigate is the
-[Debian Go Packaging Team](https://go-team.pages.debian.net/packaging.html):
-coordinate source ownership, an ITP, dependency packaging, and sponsorship with
-the team. These are separate approval-gated messages. Ubuntu official inclusion
-can follow Debian and archive synchronization; an upstream DEB is not evidence
-of official Debian or Ubuntu repository acceptance.
+Tái tạo ánh xạ bằng `map-debian.py --sources Sources.xz --date YYYY-MM-DD --output debian-dependencies.json`. Đối chiếu từng source/import, package `-dev`, phiên bản và bản vá; đóng gói dependency còn thiếu theo thứ tự, giữ giấy phép. Chú ý Tailscale/gVisor và pseudo-version. Sau đó chạy sbuild, lintian, autopkgtest tắt mạng. Không đổi dependency hoặc bỏ tính năng chỉ để build qua.
 
-## Outstanding distro-specific gates
+Đầu mối cần phối hợp là [Debian Go Packaging Team](https://go-team.pages.debian.net/packaging.html) về ownership, ITP, dependency và sponsorship. Ubuntu có thể theo Debian qua đồng bộ kho; DEB upstream không chứng minh đã vào kho Debian/Ubuntu. Không gửi liên hệ thay người dùng nếu chưa được yêu cầu.
 
-- **Void:** the current compiler template is Go 1.26.5. The candidate requires
-  1.27 and remains blocked until an appropriate compiler is available. Test with
-  xbps-src on glibc and musl before describing the existing PR 62515 as tested.
-- **Fedora:** rawhide's old source repository is retired. Review 2432373 already
-  proposes the source rename to `croc` and vendoring. The old linked SRPM now
-  returns 404, so its `go-vendor-tools.toml` was recreated with go-vendor-tools
-  0.13.0. The vendor archive preserved go.mod/go.sum. Rawhide aarch64 rpmbuild,
-  tests and installation passed. Final rpmlint reports zero errors and two
-  warnings: the locally generated vendor archive lacks a public source URL, and
-  two installed license notices have identical text. The generated expression
-  and explicit mappings are recorded for review. Run mock for target Fedora
-  releases before submitting updated source URLs.
-  Do not add Obsoletes just for the old source-package name: the installed binary
-  package was already named croc.
-- **openSUSE:** the development recipe passed a native Tumbleweed aarch64 build,
-  tests, installation and rpmlint (zero errors and warnings) with Go 1.27.
-  It still needs an OBS build. Leap's upstream RPM lifecycle test is separate from an official source
-  package build. The historical security ticket was reread in Chrome: it closed
-  after package removal. Obtain security-team guidance before pursuing Factory.
-- **Gentoo:** the September 20 deadline is urgent, but the incomplete file listing
-  before acceptance remains unresolved. The candidate passed native arm64 compile, tests, installation, binary packaging
-  and pkgcheck with Go 1.27.1. Other keyworded architectures remain untested.
-  The dependency license mappings still need distro review. See [security evidence](security-evidence.md).
+## Những việc còn lại tại mốc ghi nhận
 
-Coordinate updates with existing maintainers and open submissions. Packaging
-validation and downstream acceptance are separate milestones.
+- **Void:** template Go 1.26.5 chưa đáp ứng 1.27; còn build xbps-src glibc/musl.
+- **Fedora:** cần mock trên distro đích và review license/nguồn vendor; `rpmbuild` trong container chưa thay thế mock. Không thêm Obsoletes chỉ vì đổi tên source package.
+- **openSUSE:** cần OBS, source build Leap và hướng dẫn security team trước Factory. Đóng ticket sau khi gỡ package không đồng nghĩa chấp nhận bản sửa.
+- **Gentoo:** cần review ánh xạ license và các kiến trúc khác; vấn đề hiển thị đầy đủ danh sách file trước xác nhận còn mở. Xem [bằng chứng bảo mật](security-evidence.md).
+
+Các ID submission và kết quả có thể đã thay đổi sau mốc hồ sơ; phải kiểm tra lại trước khi gửi cập nhật, tránh tạo PR trùng.

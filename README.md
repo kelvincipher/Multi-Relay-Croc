@@ -1,62 +1,72 @@
 # Multi-Relay Croc
 
-Multi-Relay Croc is a Go extension of [croc](https://github.com/schollz/croc) that distributes an encrypted file transfer across two independent relay server instances. Its goal is to limit how much of a transfer's ciphertext one compromised relay can observe while retaining Croc's peer authentication and end-to-end encryption.
+Multi-Relay Croc mở rộng [Croc](https://github.com/schollz/croc) để truyền dữ liệu đã mã hóa qua **hai máy chủ relay độc lập**. Mục tiêu là hạn chế lượng bản mã mà kẻ tấn công thu được khi chiếm quyền một relay. Dự án giữ cơ chế xác thực và mã hóa đầu cuối của Croc.
 
-The project adds concurrent two-relay transfer, an ordered pool of backup relay pairs, and automatic reconnection with transfer resumption. It is a university project intended for reproducible experimentation with relay separation and recovery. The implementation, configuration examples, and supporting documentation are in [`source/`](source/).
+## Cách hoạt động
 
-## How it works
+Mỗi file được chia thành các khối 32 KiB (chunk). Khối chẵn đi qua relay A, khối lẻ qua relay B; hai luồng chạy đồng thời. Máy nhận ghép dữ liệu theo vị trí và kiểm tra SHA-256 toàn file trước khi báo thành công.
 
-Each transfer attempt uses exactly two file-data relays. Files are read in 32 KiB chunks, with even-indexed chunks assigned to the first relay and odd-indexed chunks to the second. Both lanes send concurrently, and the receiver reconstructs the file regardless of arrival order. The data path reuses Croc's AES-GCM encryption and PAKE-based peer authentication. File identity is carried inside encrypted data frames, and the receiver checks the completed file against its SHA-256 hash before reporting completion. The implementation also supports multiple regular files, per-file compression, and empty files.
+Nếu một relay lỗi, hai bên đóng cả cặp và chuyển sang **cặp dự phòng chưa dùng**. Máy nhận kiểm tra lại các khối đã nhận hợp lệ, rồi chỉ yêu cầu phần còn thiếu. Hai bên phải xác thực và thống nhất cấu hình, cặp relay cùng lần thử trước khi gửi dữ liệu. Nếu hết cặp, chương trình báo lỗi; không tự chuyển sang một relay hoặc truyền trực tiếp.
 
-Both clients use the same ordered relay configuration. Ordinary transfers use the relay pair embedded in the executable; an optional local YAML configuration can define custom primary and backup pairs. After authenticating, they exchange a configuration fingerprint and confirm the transfer identity, active pair, attempt number, and peer roles before sending file payloads. Control messages include authenticated direction and sequence information to detect replay. Configuration validation rejects reused relay identities, overlapping endpoints, and recognizable address aliases. Relay credentials can be supplied through environment variables.
+Chi tiết nằm trong [tài liệu kiến trúc](source/ARCHITECTURE.md).
 
-If either relay or the control connection fails, the clients close the entire active pair and move to the next unused pair. They establish a fresh authenticated session rather than replacing only the failed lane. The receiver retains records of chunks that passed authentication and were written in full, checks those chunks again on disk, and requests only the missing or invalid ranges. Chunk assignments remain tied to file offsets, so retrying does not change their parity. Every pair in the configured pool must be disjoint from the others.
+## Gửi và nhận nhanh
 
-Once Multi-Relay mode is selected, the client does not silently fall back to a single relay, a local or direct peer-to-peer data connection, or stored transfer. If it cannot complete a safe attempt and no unused pair remains, it returns an error. The protocol and recovery flow are described in the [architecture guide](source/ARCHITECTURE.md).
+Dùng binary của dự án trên cả hai máy. Không cần Go hoặc YAML nếu chỉ gửi/nhận thông thường.
 
-## Getting started
+| Hệ điều hành | Người gửi | Người nhận |
+|---|---|---|
+| Linux | `./croc send file.zip` | `./croc` |
+| Windows PowerShell | `.\croc.exe send "file.zip"` | `.\croc.exe` |
 
-Building from source requires Go **1.27.3** or newer, as specified in [`go.mod`](source/go.mod). The local demonstration also requires Python 3. From a terminal with those dependencies installed, clone the repository and run the demonstration from the source directory:
+Trên Linux, cấp quyền chạy một lần bằng `chmod +x ./croc`. Người nhận mở terminal tại thư mục muốn lưu file. Hai bên nhập mật khẩu truy cập relay ở ô nhập ẩn; người gửi chia sẻ mã truyền để người nhận nhập và xác nhận. **Mật khẩu relay khác mã truyền file.** Chương trình không lưu mật khẩu đã nhập.
+
+Cặp mặc định được nhúng trong binary:
+
+| Relay | Địa chỉ | Cổng điều khiển | Cổng dữ liệu |
+|---|---|---:|---:|
+| A | `34.1.199.227` | 19009 | 19010 |
+| B | `35.213.116.148` | 19009 | 19010 |
+
+Cả hai dịch vụ phải đang chạy và cho phép kết nối TCP. Cặp nhúng chỉ có một cặp chính, **chưa có cặp dự phòng trên cloud**. Địa chỉ chính thức trong mã nguồn nằm ở [defaults.yaml](source/src/multirelay/defaults.yaml).
+
+## Cấu hình riêng
+
+Thứ tự ưu tiên: `--multirelay-config` → `CROC_MULTIRELAY_CONFIG` → file `multirelay.yaml` đã cài → cặp nhúng. Hai đầu phải có cùng cấu hình. File được chọn rõ mà thiếu, hoặc cấu hình không hợp lệ, sẽ gây lỗi.
+
+Cấu hình riêng cho phép khai báo các cặp dự phòng không dùng lại relay. Với cặp nhúng, biến `CROC_REMOTE_RELAY_PASS` không rỗng có thể cung cấp mật khẩu cho tác vụ tự động. Cấu hình riêng dùng `password_env` của từng relay.
+
+`--single-relay` chủ động chọn cách truyền Croc cũ và không được kết hợp với lựa chọn cấu hình Multi-Relay rõ ràng. Các tùy chọn định tuyến cũ vẫn có ý nghĩa khi không chọn cấu hình riêng. Xem [hướng dẫn sử dụng](source/SETUP_GUIDE.md) để biết đầy đủ thứ tự lựa chọn và cách xử lý lỗi.
+
+## Build và demo trên một máy
+
+Cần Go **1.27.3 trở lên**; demo cần thêm Python 3. Chạy từ thư mục `source/`:
 
 ```sh
-git clone https://github.com/kelvincipher/Multi-Relay-Croc.git
-cd Multi-Relay-Croc/source
-go build -o croc-multirelay .
+CGO_ENABLED=0 go build -tags netgo,osusergo,croc_no_tailcat -o croc-multirelay .
 python3 scripts/multirelay/demo.py --binary ./croc-multirelay
+python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill a
+python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill b
 ```
 
-The demonstration starts four relay processes, prepares matching client configurations, runs a sender and receiver, verifies their file hashes, and cleans up the processes afterward. Adding `--kill a` or `--kill b` to the Python command terminates one primary relay during transfer to exercise recovery through the backup pair. See the [demo script](source/scripts/multirelay/demo.py) for its implementation.
+Script tạo bốn tiến trình relay, chạy hai client, kiểm tra SHA-256 rồi dọn tiến trình. Hai lệnh cuối ngắt A hoặc B giữa lúc truyền để kiểm tra chuyển sang cặp dự phòng. Bốn tiến trình local chứng minh chức năng, không chứng minh cách ly hạ tầng.
 
-For regular use, both endpoints need this extension. Ordinary sending and receiving automatically use the embedded primary pair: Relay A at `34.1.199.227` and Relay B at `35.213.116.148`, each with control port `19009` and data port `19010`. No YAML file is required. Both relay servers must be running. The executable prompts for the relay access password with hidden input; a nonempty `CROC_REMOTE_RELAY_PASS` can supply it for automation. This relay password is separate from the transfer code.
+## Giới hạn cần biết
 
-Custom configuration takes precedence over the embedded pair: `--multirelay-config`, then `CROC_MULTIRELAY_CONFIG`, then an installed `multirelay.yaml` in Croc's configuration directory. An explicitly selected missing file or any invalid selected configuration causes an error instead of reverting to the embedded pair. The embedded pool contains only one pair, so cloud failover requires a custom configuration containing disjoint backup pairs. Use `--single-relay` to explicitly select legacy Croc behavior; it cannot be combined with an explicit Multi-Relay configuration. Explicit legacy routing or mode options also retain their existing behavior when no custom pool is selected. Once Multi-Relay mode is selected, failures never silently downgrade to a single relay or direct transfer.
+- File không rỗng phải **lớn hơn 32.768 byte** để đi qua cả hai relay. File nhỏ hơn hoặc bằng ngưỡng bị từ chối; file rỗng được xử lý riêng.
+- Không hỗ trợ liên kết tượng trưng (symlink) trong Multi-Relay.
+- Khôi phục tiến độ chỉ trong cùng lần chạy client; trạng thái khối đã xác minh nằm trong RAM. File còn dở sau lỗi không phải kết quả hoàn tất.
+- Thời gian chờ thiết lập mặc định là 120 giây, chờ không có hoạt động khi truyền là 45 giây. Mạng quá chậm có thể làm hết cặp.
+- Không cung cấp ẩn danh hoặc tăng độ mạnh của AES-GCM. Không bảo vệ khi cả hai relay, máy gửi/nhận, hoặc nhà cung cấp quản lý cả hai máy bị chiếm quyền; không ngăn phân tích lưu lượng hay từ chối dịch vụ.
 
-On Linux, send with `./croc send file.zip` and receive with `./croc`. On Windows, use `.\croc.exe send "file.zip"` and `.\croc.exe`. Enter the hidden relay password, then share or enter the transfer code when prompted. Windows also accepts a transfer code as an argument; Unix defaults to the interactive code prompt or `CROC_SECRET`. Nonempty files must exceed 32,768 bytes. The [setup guide](source/SETUP_GUIDE.md) covers client commands, configuration locations, relay passwords, manual deployment, and the optional [Docker Compose configuration](source/deploy/multirelay/compose.yaml). A [sample relay pool](source/examples/multirelay/relays.yaml) is included.
+## Đọc tiếp
 
-## Security model
+| Nhu cầu | Tài liệu |
+|---|---|
+| Cài đặt, chạy và sửa lỗi | [SETUP_GUIDE.md](source/SETUP_GUIDE.md) |
+| Hiểu cấu trúc mã và luồng truyền | [ARCHITECTURE.md](source/ARCHITECTURE.md) |
+| Chạy kiểm thử, hiểu phạm vi kết quả | [TESTING.md](source/TESTING.md) |
+| Demo thủ công Linux/Windows | [MANUAL_ACCEPTANCE.md](source/MANUAL_ACCEPTANCE.md) |
+| Tra cứu phần mã nguồn và tính năng kế thừa | [source/README.md](source/README.md) |
 
-The intended attacker controls one relay instance and may observe, record, modify, replay, delay, or drop its traffic. Splitting encrypted payload chunks across independent lanes limits that relay's view of the logical transfer. This separation supplements the existing encryption. It does not make AES-GCM cryptographically stronger or introduce secret sharing or erasure coding.
-
-The design does not protect against compromised endpoints, simultaneous compromise of multiple relays, or a provider-wide compromise that reaches both instances. It also does not provide anonymity, hide traffic timing or volume, or prevent denial of service. A malicious relay can interrupt a transfer, and exhausting the backup pool remains a valid failure outcome.
-
-Relay independence is a deployment responsibility. Distinct identifiers and addresses cannot prove that two endpoints run on separate, isolated machines. The four-process localhost demonstration verifies functionality but does not establish geographic separation or resistance to compromise of the host. Real deployments need isolation appropriate to the threat model, even when the instances share a hosting provider.
-
-## Current limitations
-
-Nonempty files must be larger than **32 KiB (32,768 bytes)**. Smaller files would occupy only one payload chunk, exposing their entire encrypted payload to one relay. The current implementation rejects them before transmission because ciphertext fragmentation for that case has not been implemented. Empty files are handled through metadata. Symbolic links are not supported in Multi-Relay mode, and the main chunk size is fixed.
-
-Resumption works within the same running client processes. The receiver's verified-chunk records are held in memory and are not recovered after a client restart. Memory use grows with the number of tracked chunks, and very large transfers have not been benchmarked. An interrupted transfer may leave a partial destination file, which must not be treated as a completed result.
-
-Recovery is bounded by the configured pool and connection watchdogs. The current defaults use a 120-second setup timeout and a 45-second idle timeout during transfer. Slow or asymmetric connections can exhaust the pool, and successful recovery is not guaranteed for every network failure pattern. Local-only operation, explicit peer IP routing, single-stream mode, QR-based reception, and strict `derp` transport are incompatible with Multi-Relay mode.
-
-## Testing and project status
-
-The repository includes unit and integration tests for configuration matching, chunk routing and reconstruction, relay exposure, failover, preserved progress, integrity verification, and incompatible peers. Fault-injection tests exercise corrupted, replayed, dropped, and delayed traffic. The local CLI demonstration complements these tests by running independent relay and client processes.
-
-The [testing guide](source/TESTING.md) records the reported test results, race-detector commands, regression coverage, and known baseline failures. It does not claim that the entire upstream test suite passes. The included [build record](BUILD_RESULTS.json) reports successful Linux demonstrations and a Windows cross-build. Windows execution and Docker Compose execution remain unverified, as do geographically separated deployment, long-running stress tests, and an independent security audit.
-
-## Documentation and upstream
-
-Start with the [setup guide](source/SETUP_GUIDE.md) to run the project, the [architecture guide](source/ARCHITECTURE.md) to understand the protocol, and the [testing guide](source/TESTING.md) to reproduce its checks. These supporting guides are currently written in Vietnamese.
-
-This project builds on [schollz/croc](https://github.com/schollz/croc), using upstream commit [`d77d59a`](https://github.com/schollz/croc/commit/d77d59a8931d67460574f7603b9446470d475070) as its implementation baseline. The Go module retains the upstream path `github.com/schollz/croc/v11`. The source is distributed under the [MIT license](source/LICENSE), with upstream copyright and third-party notices retained.
+Dự án dựa trên upstream commit `d77d59a8931d67460574f7603b9446470d475070`, giữ module `github.com/schollz/croc/v11` và [giấy phép MIT](source/LICENSE). Các benchmark/tài liệu web, SSH và đóng gói kế thừa không phải kết quả đánh giá Multi-Relay.

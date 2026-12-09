@@ -1,89 +1,59 @@
 # Hướng dẫn sử dụng Multi-Relay Croc
 
-## Người gửi và người nhận trên Windows
+## Gửi và nhận thông thường
 
-Tải `croc.exe`, mở PowerShell trong thư mục có chương trình. Người gửi chạy:
+Dùng bản `croc`/`croc.exe` của dự án trên cả hai đầu. Không cần Go, WSL hay YAML nếu chỉ sử dụng binary. File không rỗng phải **lớn hơn 32.768 byte**.
 
-```powershell
-.\croc.exe send "file.zip"
-```
+| Máy | Linux | Windows PowerShell |
+|---|---|---|
+| Gửi | `./croc send file.zip` | `.\croc.exe send "file.zip"` |
+| Nhận | `./croc` | `.\croc.exe` |
 
-Người nhận mở chương trình từ thư mục muốn lưu file:
+Linux cần `chmod +x ./croc` một lần. CMD dùng `croc.exe` thay cho `.\croc.exe`. Mở máy nhận tại thư mục muốn lưu file.
 
-```powershell
-.\croc.exe
-```
+Hai bên nhập mật khẩu relay khi được hỏi; ký tự không hiện trên màn hình. Người gửi lấy mã truyền và chia sẻ riêng cho người nhận. Người nhận nhập mã tại `Enter receive code:` rồi xác nhận. Mật khẩu relay là quyền truy cập máy chủ, **khác mã truyền**. Mật khẩu nhập ở prompt chỉ nằm trong RAM và phải nhập lại ở lần chạy sau.
 
-CMD cũng dùng được: `croc.exe send "file.zip"` và `croc.exe`. Nhập mật khẩu truy cập relay khi được hỏi; ký tự không hiển thị trên màn hình. Người gửi lấy mã truyền do chương trình tạo rồi gửi riêng cho người nhận. Người nhận nhập mã tại `Enter receive code:` và xác nhận nhận file. Mật khẩu relay do người quản lý cung cấp, khác với mã truyền file. Mỗi lần chạy nhập lại mật khẩu; chương trình không lưu mật khẩu đã nhập.
+Sau khi hoàn tất, so sánh `sha256sum file.zip` trên Linux hoặc `Get-FileHash .\file.zip -Algorithm SHA256` trên PowerShell.
 
-Không cần cài Go, WSL, cấu hình PATH, tạo YAML hoặc đặt biến môi trường. File không rỗng phải lớn hơn 32.768 byte.
+## Cặp relay mặc định
 
-## Người gửi và người nhận trên Linux
+Cấu hình được nhúng từ `src/multirelay/defaults.yaml`: A `34.1.199.227`, B `35.213.116.148`; cả hai dùng TCP điều khiển `19009` và dữ liệu `19010`. A chuyển chunk chẵn, B chuyển chunk lẻ.
 
-Tải `croc`, cấp quyền thực thi một lần:
+Cả hai dịch vụ phải hoạt động và firewall cho phép kết nối. Nếu chạy relay trong terminal foreground, giữ tiến trình/phiên đó sống; nếu đã cài service, kiểm tra service đang chạy. Tài liệu này không tự thay cấu hình triển khai trên VM.
 
-```sh
-chmod +x ./croc
-```
+Cặp nhúng chưa có backup cloud. Một relay hỏng có thể làm truyền thất bại; chương trình không chuyển sang relay công cộng. Nếu địa chỉ VM đổi, cập nhật YAML nhúng, các test kỳ vọng địa chỉ và tài liệu liên quan, build rồi phân phối cùng bản mới cho hai đầu.
 
-Người gửi chạy:
+## Khi cần YAML riêng
 
-```sh
-./croc send file.zip
-```
+Thứ tự chọn cấu hình cho gửi/nhận thông thường:
 
-Người nhận chạy từ thư mục muốn lưu file:
+1. Cờ `--multirelay-config`.
+2. Biến `CROC_MULTIRELAY_CONFIG`.
+3. File `multirelay.yaml` trong thư mục cấu hình Croc.
+4. Cặp nhúng, nếu không chọn định tuyến/chế độ Croc cũ rõ ràng.
 
-```sh
-./croc
-```
-
-Nhập mật khẩu relay ở prompt ẩn, trao đổi riêng mã truyền do người gửi nhận được, nhập mã ở máy nhận và xác nhận. Giữ nguyên chính sách upstream trên Unix: mặc định nhập mã tương tác thay vì đặt mã vào command line. Không cần thêm `--no-update-check` hoặc `--multirelay-config`.
-
-## Điều kiện của hai relay mặc định
-
-Cặp `primary` gồm Relay A `34.1.133.44` (Singapore) rồi Relay B `35.213.33.213` (Tokyo); control TCP `19009`, data TCP `19010`. Thứ tự A/B cố định cho parity chẵn/lẻ. Hai dịch vụ relay và bốn endpoint TCP phải hoạt động, firewall cho phép kết nối. Phiên SSH đang chạy relay phải tiếp tục mở; thiết lập systemd nằm ngoài thay đổi này.
-
-Hai IP hiện là IP ephemeral. Nếu IP đổi, người quản lý cập nhật `src/multirelay/defaults.yaml` và build lại cả hai bản, rồi phân phối cùng cấu hình mới cho hai phía. Không có dịch vụ tải cấu hình từ xa. Cặp mặc định không có backup: lỗi relay hoặc sai mật khẩu kết thúc bằng lỗi sau khi hết cặp, không chuyển sang relay public. Không hạ kiểm tra fingerprint để kết nối hai bản cấu hình khác nhau.
-
-## Cấu hình nâng cao và chế độ legacy
-
-Thứ tự lựa chọn cho gửi/nhận file thông thường:
-
-1. `--multirelay-config /path/relays.yaml`.
-2. `CROC_MULTIRELAY_CONFIG`.
-3. File `multirelay.yaml` đã cài trong thư mục cấu hình Croc.
-4. Cặp được nhúng trong executable, nếu không yêu cầu định tuyến/chế độ legacy rõ ràng.
-
-Thư mục cấu hình ưu tiên `CROC_CONFIG_DIR`, rồi `$XDG_CONFIG_HOME/croc`, rồi `$HOME/.config/croc`, theo codebase trên cả Windows và Linux. File được chọn mà sai/mất phải báo lỗi; file đã cài mà sai cũng báo lỗi. Hai phía dùng cùng cấu hình. Ví dụ Linux:
+Thư mục cấu hình ưu tiên `CROC_CONFIG_DIR`, sau đó `$XDG_CONFIG_HOME/croc`, rồi `$HOME/.config/croc`, theo cách triển khai hiện tại trên cả Windows/Linux. File được chọn rõ mà thiếu, hoặc file được chọn không hợp lệ, sẽ gây lỗi. Không tự lấy cấu hình của bên kia.
 
 ```sh
 ./croc --multirelay-config ./relays-remote.yaml send file.zip
 ./croc --multirelay-config ./relays-remote.yaml
 ```
 
-PowerShell:
+PowerShell dùng `.\croc.exe --multirelay-config .\relays-remote.yaml ...`. Hai bên dùng cùng cấu hình, bao gồm thứ tự các cặp. Xem [cấu hình mẫu](examples/multirelay/relays.yaml). Muốn failover cần ít nhất hai cặp không dùng lại relay.
 
-```powershell
-.\croc.exe --multirelay-config .\relays-remote.yaml send "file.zip"
-.\croc.exe --multirelay-config .\relays-remote.yaml
-```
+Cấu hình riêng dùng biến `password_env` của từng relay và không hỏi mật khẩu cặp nhúng. Nếu relay không khai báo `password_env`, cơ chế mật khẩu dự phòng hiện có được giữ. Với cặp nhúng, `CROC_REMOTE_RELAY_PASS` không rỗng sẽ thay prompt, phù hợp chạy tự động. Không ghi mật khẩu vào source, YAML, tham số lệnh hoặc Git.
 
-Cấu hình custom giữ nguyên `password_env` riêng của từng relay; chương trình không giả định các relay custom chung mật khẩu và không hiện prompt mật khẩu mới cho chúng. Relay không khai báo `password_env` giữ cơ chế fallback password hiện có. Với cặp nhúng, nếu `CROC_REMOTE_RELAY_PASS` có giá trị không rỗng thì dùng trực tiếp, nếu không thì hỏi tương tác. Biến này không thay thế các biến riêng của cấu hình custom.
+## Chế độ Croc cũ và cập nhật
 
-Chạy không tương tác cần cung cấp credential qua môi trường của hệ thống automation. Nếu thiếu, chương trình báo cách xử lý thay vì chờ password vô hạn. Không đặt mật khẩu vào command line hoặc commit vào Git. Với mật khẩu đã có nhưng sai, cơ chế xác thực relay hiện có trả lỗi; kiểm tra mật khẩu với người quản lý và chạy lại.
+`--single-relay` chủ động chọn chế độ cũ, bỏ qua pool đã cài; không kết hợp với cờ/biến chọn cấu hình Multi-Relay riêng. Khi không chọn pool riêng, các tùy chọn rõ ràng như `--relay`, `--relay6`, `--local`, `--ip`, `send --no-multi`, `send --qrcode`, `send --transport derp`, hoặc địa chỉ/chế độ cũ đã nhớ vẫn có thể chọn cách chạy cũ. `--transport relay` và `send --no-local` không tự tắt cặp nhúng.
 
-`--single-relay` chủ động dùng Croc legacy, bỏ qua file pool đã cài; không kết hợp với flag/biến chọn pool custom. Các tùy chọn explicit `--relay`, `--relay6`, `--local`, `--ip`, `send --no-multi`, `send --qrcode`, `send --transport derp` giữ cách chạy legacy khi không chọn pool custom. Các địa chỉ/chế độ legacy đã nhớ cũng được giữ. Pool custom vẫn giữ kiểm tra tương thích hiện có. `--transport relay` và `send --no-local` không tắt cặp nhúng. Các lệnh relay server, ssh, store, revoke, help, version và completion không tự tải cặp nhúng hoặc hỏi mật khẩu client.
+Sau khi Multi-Relay được chọn, lỗi không làm chương trình hạ xuống một relay/P2P. Các lệnh relay server, SSH, store, revoke, help, version và completion có đường xử lý riêng, không tự hỏi mật khẩu cặp nhúng cho client.
 
-Thông báo cập nhật upstream mặc định tắt, kể cả cấu hình đã nhớ từ bản trước không lưu lựa chọn này. `--no-update-check=false`, `CROC_NO_UPDATE_CHECK=0` hoặc `CROC_DO_CHECK=1` chủ động bật kiểm tra upstream; `CROC_DO_CHECK=0` tắt kiểm tra. `croc update --check` chỉ xem phiên bản upstream, không xác định bản mới nhất của fork. `croc update` và `croc upgrade` không cài upstream; thay executable bằng bản fork được build mới từ người quản lý.
+Kiểm tra cập nhật upstream mặc định tắt. `CROC_DO_CHECK=1`, `CROC_NO_UPDATE_CHECK=0` hoặc `--no-update-check=false` chủ động bật; `CROC_DO_CHECK=0` tắt. `update --check` chỉ xem upstream. `update`/`upgrade` không cài upstream vào fork; lấy binary fork mới từ người quản lý.
 
-## Build và sửa địa chỉ mặc định
+## Build Linux và Windows
 
-Chạy trong `source/`, dùng Go 1.27.3 trở lên. Mật khẩu riêng không được có trong YAML, source hoặc build flags. Chỉ sửa địa chỉ/port public trong `src/multirelay/defaults.yaml`, giữ schema và thứ tự relay. Loader hiện có kiểm tra YAML và fingerprint; không tạo file config tạm cho người dùng.
-
-Build theo quy ước CGO tắt, trimpath và strip của repository. Tag `croc_no_tailcat` đã được dùng cho bản Windows trước đây; hai binary phân phối này dùng cùng tag relay-only. Tên phát triển cũ vẫn dùng được nếu đổi đường dẫn `-o`.
-
-Linux shell, tạo output riêng trước khi thay binary đang hoạt động:
+Chạy tại `source/` với Go 1.27.3 trở lên. Chỉ địa chỉ/cổng công khai được nhúng; không đưa mật khẩu vào cờ build.
 
 ```sh
 mkdir -p dist/linux-amd64 dist/windows-amd64
@@ -92,7 +62,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -tags
 sha256sum dist/linux-amd64/croc dist/windows-amd64/croc.exe
 ```
 
-Native PowerShell, khi người phát triển có Go:
+Nếu build trên PowerShell:
 
 ```powershell
 $env:CGO_ENABLED = "0"
@@ -102,11 +72,9 @@ go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags
 Get-FileHash .\dist\windows-amd64\croc.exe -Algorithm SHA256
 ```
 
-Kiểm thử trước khi phân phối lại; ghi SHA-256 cho đúng file cuối. Không cần build hoặc phân phối `croc-update` cho người dùng này.
+Tag `croc_no_tailcat` tạo bản dùng relay, không hỗ trợ chia sẻ SSH/Tailcat. Không cần phân phối `croc-update`. Kiểm tra đúng binary cuối trước khi thay bản đang dùng.
 
-## Demo và triển khai nâng cao
-
-Demo local cần Python 3 và executable đã build. Script tạo bốn relay process để kiểm tra một cặp chính và một cặp backup, không tạo thêm server cloud:
+## Demo local và relay riêng
 
 ```sh
 python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc
@@ -114,23 +82,23 @@ python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc --kill a
 python3 scripts/multirelay/demo.py --binary ./dist/linux-amd64/croc --kill b
 ```
 
-Các fixture mật khẩu/mã trong demo chỉ dùng localhost. Cấu hình custom chọn explicit nên không hỏi mật khẩu cặp cloud. Demo kiểm tra SHA-256 và dọn process. Backup trong demo không có nghĩa triển khai cloud hiện có backup.
+Script cần Python 3, tạo bốn relay local và kiểm tra chuyển cặp. Credential của demo chỉ dùng local. Bốn process local không chứng minh cách ly địa lý. Docker Compose tùy chọn ở [deploy/multirelay/compose.yaml](deploy/multirelay/compose.yaml); trạng thái kiểm chứng ở [TESTING.md](TESTING.md).
 
-Relay server giữ lệnh và biến `CROC_PASS` hiện có. Ví dụ host loopback cho phát triển:
+Relay server giữ lệnh cũ, mật khẩu từ `CROC_PASS`. Ví dụ cho phát triển:
 
 ```sh
 ./croc relay --host 127.0.0.1 --ports 9009,9010
 ```
 
-Cấu hình mẫu nằm ở `examples/multirelay/relays.yaml`. Docker Compose tùy chọn nằm ở `deploy/multirelay/compose.yaml`; chưa chạy Docker trong đợt thay đổi này. Không coi bốn process local là bằng chứng cách ly địa lý.
+## Xử lý lỗi
 
-## Lỗi và giới hạn
+| Thông báo/tình huống | Việc cần kiểm tra |
+|---|---|
+| `relay password required` | Dùng terminal tương tác hoặc credential môi trường cho tác vụ tự động |
+| `relay password input canceled or closed` | Nhập bị hủy/EOF; chạy lại, kiểm tra terminal đã khôi phục |
+| `no unused multirelay pair remains` | Kiểm tra cả hai relay, IP, cổng, firewall và mật khẩu; cặp nhúng không có backup |
+| `authenticated ... mismatch` | Đồng bộ executable/YAML, thứ tự cặp và phiên bản giao thức |
+| File nhỏ bị từ chối | Dùng file trên 32.768 byte; file rỗng là trường hợp riêng |
+| File nhận còn dở | Không coi là thành công; resume tự động chỉ giữ trong cùng tiến trình |
 
-- `relay password required`: mở terminal tương tác hoặc cấu hình credential môi trường cho automation.
-- `relay password input canceled or closed`: nhập bị hủy/EOF; chạy lại. Ctrl-C hoặc cancellation khôi phục terminal.
-- `no unused multirelay pair remains`: kiểm tra cả hai relay, firewall, IP và mật khẩu. Cặp nhúng chỉ có một lần thử; nhập lại mật khẩu đúng và bắt đầu transfer mới.
-- `authenticated ... mismatch`: hai đầu khác cấu hình/protocol/attempt; đồng bộ bản executable hoặc YAML custom.
-- File 1–32.768 byte bị từ chối; dùng file lớn hơn. File rỗng được xử lý bằng metadata. Không hỗ trợ symlink trong Multi-Relay.
-- Khôi phục chunk chỉ trong cùng process; khởi động lại không phục hồi bảng verified trong RAM. File dở dang không phải kết quả thành công.
-
-Bản cũ được chủ dự án báo đã chạy Linux → Windows và Windows → Windows. Bản cập nhật được kiểm thử trên Linux và cross-compile Windows AMD64; cần thực hiện [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md) trên Windows thật. Không coi cross-compile hoặc kết quả bản cũ là đã kiểm thử runtime bản Windows mới. Chi tiết kết quả, base commit và giới hạn thực thi nằm trong [USABILITY_IMPLEMENTATION.md](USABILITY_IMPLEMENTATION.md).
+Thực hiện [kiểm tra thủ công](MANUAL_ACCEPTANCE.md) trên máy demo thật. Build chéo Windows không chứng minh prompt và truyền file native Windows đã chạy đúng.

@@ -1,49 +1,42 @@
-# Single-executable usability update
+# Hồ sơ cập nhật cách sử dụng một executable
 
-Implemented against repository `https://github.com/kelvincipher/Multi-Relay-Croc.git`, branch **main**, exact base commit **da674cd826c1c18409fab8240e524e34cb632be1**. No remote push or release was performed. Existing tracked binaries in `bin/` were not overwritten. The build retains version `11.6.6`; use the supplied SHA-256 values to identify this candidate precisely.
+Đây là hồ sơ lịch sử của đợt triển khai từ nhánh `main`, base commit `da674cd826c1c18409fab8240e524e34cb632be1`, repository `kelvincipher/Multi-Relay-Croc`. Các kết quả/checksum bên dưới thuộc đúng đợt đó, không tự áp dụng cho binary mới hơn. Không push hoặc phát hành remote trong đợt được ghi lại.
 
-Ordinary clients now run `./croc send file.zip` / `./croc` on Linux or `.\croc.exe send "file.zip"` / `.\croc.exe` on Windows. They automatically select the embedded primary pair and reuse `CROC_REMOTE_RELAY_PASS` when nonempty, otherwise prompt for a hidden relay access password. The receive-code prompt and transfer-code generation remain unchanged. There is no credential persistence, alias, wrapper, installer, remote config service or new dependency.
+## Người dùng nhận được gì?
 
-## Implementation and precedence
+Người gửi chạy `./croc send file.zip`, người nhận chạy `./croc`; trên Windows dùng `.\croc.exe`. Chương trình chọn cặp nhúng, dùng `CROC_REMOTE_RELAY_PASS` nếu có hoặc hỏi mật khẩu ẩn. Mã truyền và bước nhập mã giữ nguyên. Không cần wrapper, alias, trình cài đặt, dịch vụ cấu hình từ xa hoặc thư viện mới.
 
-`src/multirelay/defaults.yaml` centralizes the public Google Cloud endpoints, relay order, ports and password variable name. Standard Go embedding feeds the existing strict parser, validator and fingerprint code. A private runtime password binding is cloned onto the parsed pool, preserved by endpoint resolution, excluded from JSON/YAML/fingerprints and redacted when formatted. Existing control/data authentication continues calling `Relay.Password`; no protocol call sites were changed.
+## Cách triển khai
 
-The CLI passes the parsed pool through `Options.MultiRelayPool`, excluded from remembered JSON. The built-in password never enters the legacy `Options.RelayPassword`, avoiding its existing save/command-printing path. No `os.Setenv`, temp configuration, password argument or plaintext credential file is introduced. Only the public embedded YAML is compiled into the executable; no production relay password was supplied, read or embedded.
+- `src/multirelay/defaults.yaml` chứa địa chỉ/cổng công khai, thứ tự relay và tên biến mật khẩu. Go embed đưa nó qua parser, validator và dấu vân tay cấu hình sẵn có.
+- Mật khẩu được gắn vào bản sao cấu hình trong RAM, giữ qua bước phân giải địa chỉ, không xuất ra JSON/YAML/dấu vân tay và được che khi định dạng chuỗi.
+- CLI đưa pool qua `Options.MultiRelayPool`, trường bị loại khỏi JSON ghi nhớ. Mật khẩu nhúng không đi vào `Options.RelayPassword`, tránh đường lưu/hiển thị lệnh cũ. Không tạo file credential tạm hay tự đặt biến môi trường.
+- Ưu tiên: cờ cấu hình → biến cấu hình → YAML đã cài → cặp nhúng. Cấu hình riêng vẫn dùng biến mật khẩu từng relay. Chọn cấu hình sai/mất báo lỗi.
+- `--single-relay` chủ động chọn chế độ cũ. Các lựa chọn định tuyến cũ giữ ý nghĩa khi không chọn pool riêng; lỗi của cặp nhúng không tự kích hoạt chế độ cũ.
+- Prompt dùng `golang.org/x/term`, khôi phục terminal khi nhập xong, lỗi, EOF hoặc hủy. Thiếu credential ở stdin không phải terminal thì báo lỗi ngay. Khi hủy có thể còn một goroutine đọc chờ tới khi CLI thoát; terminal đã được khôi phục.
+- Kiểm tra cập nhật upstream mặc định tắt; cài bằng `update`/`upgrade` bị chặn. `update --check` vẫn chỉ đọc thông tin upstream.
 
-Explicit flag > configuration environment > installed YAML > built-in pair, unless an intentional legacy route/mode is selected. Custom pools retain existing per-relay environment resolution, including different passwords. Their invalid/missing configurations remain errors. Existing explicit relay, local/IP, no-multi, QR and DERP options retain legacy behavior when no custom pool is selected; remembered legacy addresses/modes also remain effective. New `--single-relay` explicitly selects legacy operation and ignores an installed pool, while conflicting explicit custom-pool selections fail. The program does not automatically opt into legacy mode when a built-in selection fails.
+Đợt này không thiết kế lại chia chunk, mã hóa, relay server hoặc cơ chế giữ chunk hợp lệ. Hành vi sử dụng hiện tại ở [SETUP_GUIDE.md](SETUP_GUIDE.md); địa chỉ mới nhất lấy từ `src/multirelay/defaults.yaml`, không từ bản ghi lịch sử.
 
-The hidden reader uses the existing `golang.org/x/term` line editor. It enters hidden terminal mode before its blocking read and restores terminal state before returning after success, EOF, an input error or cancellation. Input editing never writes password characters. A nonterminal without credentials gets an immediate error naming the interactive-terminal and automation-environment alternatives. As with the existing receive-code input helper, cancellation can leave one blocked reader until the CLI process exits; the terminal has already been restored. Wrong passwords are rejected by the existing relay protocol and finite pair-exhaustion behavior; the application does not repeatedly reprompt or change credentials automatically.
+## Kết quả được ghi nhận ở đợt triển khai
 
-Upstream update notices are opt-in by default. An older remembered `NoUpdateCheck:false` cannot accidentally enable them; explicit opt-ins remain functional. `croc update` / `upgrade` installation is blocked, and upstream notices now direct users to this fork's maintainer. Read-only `update --check` and the existing registration compatibility operation remain available. The separate upstream updater program is not distributed with this candidate.
+Môi trường: Go 1.27.3, Linux AMD64. Bản phân phối dùng `croc_no_tailcat`, tắt CGO.
 
-No chunking, encryption, ordering, matching, retry, integrity, admission-control, relay-server or verified-chunk preservation mechanism was redesigned. The core accepts an optional in-memory configuration and explicit CLI legacy bypass; the authenticated transfer path is unchanged.
-
-## Automated validation actually performed
-
-Go **1.27.3**, Linux AMD64. The normal distribution uses established `croc_no_tailcat` relay-only builds with CGO disabled. No Go module or dependency version changed.
-
-| Check | Result | Evidence |
+| Kiểm tra | Kết quả lịch sử | Log trong `docs/usability/test-results/` |
 |---|---|---|
-| Focused race run: defaults, authentication, existing Multi-Relay security/transfer/failover tests, CLI update behavior and Linux terminal handling | PASS, all three selected packages | `docs/usability/test-results/race-focused-final.log` |
-| Additional race run after final test additions: custom flag precedence, actual remembered-file exclusion, unreachable in-memory pool, password terminal cases and update tests | PASS | `docs/usability/test-results/final-additional.log` |
-| Default build (without relay-only tag), focused CLI/core/config tests | PASS | `docs/usability/test-results/default-build-focused.log` |
-| Repository-wide relay-only tests with four baseline-confirmed environment exclusions | PASS: 34 tested packages; 3 packages without tests | `docs/usability/test-results/full-regression-final.log` |
-| Final Linux executable: help/version/update safeguards, noninteractive send/receive errors, hidden password prompts, empty input and Ctrl-C restoration | PASS: 12 black-box checks | `docs/usability/test-results/binary-smoke.json` |
-| Separate CLI processes: ordinary local custom-pool transfer | PASS, 262,148 bytes, SHA-256 matched | `docs/usability/test-results/demo-normal.log` |
-| Separate CLI processes: terminate primary Relay A; resume with backup | PASS, 8,388,612 bytes, SHA-256 matched | `docs/usability/test-results/demo-a.log` |
-| Separate CLI processes: terminate primary Relay B; resume with backup | PASS, 8,388,612 bytes, SHA-256 matched | `docs/usability/test-results/demo-b.log` |
-| Linux AMD64 static binary | Build PASS; runtime checks above PASS | `docs/usability/test-results/build-linux-final.log` (empty log means no build diagnostics) |
-| Windows AMD64 executable | Cross-compile PASS; runtime not tested | `docs/usability/test-results/build-windows-final.log` |
+| Cấu hình, xác thực, Multi-Relay, prompt và cập nhật với race detector | Ba package PASS | `race-focused-final.log` |
+| Cờ riêng, loại credential khỏi cấu hình nhớ, pool không tới được và prompt | PASS | `final-additional.log` |
+| Build mặc định, bộ test CLI/core/config trọng tâm | PASS | `default-build-focused.log` |
+| Hồi quy toàn repo, loại trừ bốn test môi trường | 34 package có test PASS; 3 không có test | `full-regression-final.log` |
+| Binary Linux: help/version/update, prompt, input rỗng/Ctrl-C | 12 ca PASS | `binary-smoke.json` |
+| Truyền thường | 262.148 byte, SHA-256 khớp | `demo-normal.log` |
+| Ngắt A hoặc B, chuyển backup | Mỗi ca 8.388.612 byte, SHA-256 khớp | `demo-a.log`, `demo-b.log` |
+| Build Linux | PASS, chạy thử như trên | `build-linux-final.log` |
+| Build Windows | Build chéo PASS, chưa chạy native | `build-windows-final.log` |
 
-The local in-memory-pool tests use the built-in schema with endpoint addresses replaced by loopback fixtures and no environment password. They verify successful authentication, wrong-password rejection, unreachable relays without legacy fallback, invalid configuration rejection and explicit-file precedence. They do not claim a cloud transfer. Configuration tests confirm A/B order, existing validation, credential-independent fingerprints, credential preservation after Resolve and no credential serialization. CLI tests cover ordinary send/receive selection, flag/environment/installed-pool overrides, env reuse, empty input/errors/cancellation, noninteractive failure, unaffected help/version/relay commands, explicit legacy modes and blocked update installation.
+Test in-memory thay địa chỉ cloud bằng fixture loopback. Test PTY Linux kiểm tra nhập ẩn, sửa ký tự, Ctrl-C, EOF, hủy context và khôi phục terminal. Kết quả đó không phải truyền cloud hoặc kiểm tra console Windows.
 
-Linux PTYs exercise actual hidden console input, password editing, Ctrl-C, EOF, external context cancellation, reader errors and terminal restoration. Final binary smoke checks confirm the exact short send/receive commands reach the hidden prompt without a YAML file or credential environment variable. The subsequent empty/canceled input is rejected before contacting the cloud relays.
-
-Delivered log files normalize ANSI escapes, indentation and trailing whitespace for review; test names, commands and outcomes remain unchanged.
-
-### Exact test commands
-
-Run from `source/` using Go 1.27.3:
+Lệnh gốc chạy tại `source/`:
 
 ```sh
 go test -race -tags croc_no_tailcat ./src/multirelay ./src/croc ./src/cli -run 'TestBuiltin|TestMultiRelay|TestRelayPasswordTerminal|TestNoUpdateCheck|TestFailedSendAndReceiveRunDeferredVersionNotice' -count=1
@@ -52,42 +45,26 @@ go test ./src/cli ./src/croc ./src/multirelay -run 'TestBuiltin|TestMultiRelay|T
 go test -tags croc_no_tailcat ./... -skip '^(TestStoreCommandUploads|TestLocalIP|TestHalfClose|TestTailcat)$' -count=1 -timeout 5m
 ```
 
-The CLI demos used the final Linux executable with `scripts/multirelay/demo.py --binary /path/to/croc`, then `--kill a` and `--kill b`. Proxy environment variables were unset for these loopback-only demos. Their custom local pool/fixture credentials are part of the preexisting script. No production credentials were used.
+Bốn lỗi loại trừ đã được hồ sơ đợt đó đối chiếu trên baseline chưa sửa: `TestStoreCommandUploads` trả `upstream failure` ở bốn subcase; `TestLocalIP` không tìm được địa chỉ phù hợp; hai test `TestHalfClose`/`TestTailcat` bị từ chối quyền netlink. Xem `baseline-known-failures.log`, `baseline-tailcat.log`, `full-regression.log`. Không coi đây là toàn bộ suite không loại trừ đều PASS.
 
-### Baseline-confirmed exclusions
-
-An initial wider run failed on the environment-dependent `internal/tailcat` tests as well as the previously recorded CLI/utils failures. All four named exclusions were reproduced on an untouched detached worktree at the exact base commit:
-
-- `TestStoreCommandUploads`: four subcases return `upstream failure` in this environment. Root cause was not established; not changed by this update.
-- `TestLocalIP`: cannot obtain the expected local route/address in this environment.
-- `internal/tailcat.TestHalfClose` and `internal/tailcat.TestTailcat`: netlink routing access is denied (`operation not permitted`).
-
-See `baseline-known-failures.log`, `baseline-tailcat.log` and the initial `full-regression.log`. No tests were deleted or rewritten to conceal these failures. The final broad result is **the suite with these explicit exclusions**, not an unqualified `go test ./...` pass.
-
-## Builds, checksums and delivery
-
-Both final executables were built to new output directories, after focused validation, using:
+## Build và checksum lịch sử
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/linux-amd64/croc .
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -tags netgo,osusergo,croc_no_tailcat -ldflags='-s -w -buildid=' -o dist/windows-amd64/croc.exe .
 ```
 
-Linux is a stripped, statically linked ELF AMD64 binary; no extra runtime library is needed. Windows is a PE32+ AMD64 console executable and has only been cross-compiled, not run under Windows or Wine.
+Các binary của đợt này vẫn báo `11.6.6`. Hash sau chỉ nhận diện **binary lịch sử đã bàn giao**, không phải checksum cam kết cho bản hiện tại:
 
 ```text
 615bb9936f2ac483de29c7c32ccccb35389c191bb90f5e5322aac1c60b6aa406  croc
 0755927d38f3e15a29acce9b36061963d946fe544d61214cedf6c718dfd6fdc7  croc.exe
 ```
 
-The changed-files ZIP contains complete repository-relative files. Extract/overlay at the root of a checkout of the base repository. It includes updated README/setup/testing documents, source, meaningful automated tests, this implementation record, a complete file manifest and supporting test logs. `docs/usability/changes.patch` supplies the corresponding diff for review. Binaries and `SHA256SUMS.txt` are separate downloads; ordinary users only need their operating system's executable.
+Danh sách thay đổi cũ ở [changed-files.txt](docs/usability/changed-files.txt), diff ở `docs/usability/changes.patch`, bước khảo sát trước sửa ở [INSPECTION.md](docs/usability/INSPECTION.md). Không dùng các đường dẫn/checksum này thay cho manifest của một gói bàn giao mới.
 
-For manual native Windows/Linux testing and cloud acceptance, follow [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md). For ordinary use, custom configuration and rebuilding after an IP change, follow [SETUP_GUIDE.md](SETUP_GUIDE.md).
+## Giới hạn của đợt kiểm chứng
 
-## Execution limits and deployment facts
+Không chạy Windows/Wine, Docker hoặc transfer cloud có xác thực trong đợt ghi lại này; không sửa VM, firewall, DNS, systemd hay địa chỉ cloud. Kết quả Linux–Windows/Windows–Windows do chủ dự án báo ở thời điểm đó thuộc bản trước. Các lần kiểm tra sau được tách trong [TESTING.md](TESTING.md).
 
-The new Windows executable has not been runtime-tested. The owner reported older Linux-to-Windows and Windows-to-Windows transfers; those results do not validate this update. The private production relay password was unavailable, so no new authenticated Google Cloud transfer was attempted. No cloud service, firewall, IP reservation, DNS, systemd unit or server deployment was changed.
-
-The built-in configuration has one primary pair only and uses ephemeral IPs. Both relay services must remain running; a changed IP requires editing `src/multirelay/defaults.yaml` and distributing rebuilt executables to both peers. The automatic failover demos use local backup fixtures; no cloud backup exists or was added. Nonempty files must still be larger than 32,768 bytes. Empty files remain supported through metadata; symlinks remain unsupported. Verified chunk state remains in process memory, and restarting a client does not restore it.
-
-The complete added/modified file list is [docs/usability/changed-files.txt](docs/usability/changed-files.txt). The implementation map recorded before edits is [docs/usability/INSPECTION.md](docs/usability/INSPECTION.md).
+Cặp nhúng chỉ có primary, không có backup cloud. File 1–32.768 byte và symlink vẫn bị từ chối; file rỗng được hỗ trợ. Chunk đã xác minh nằm trong RAM, không phục hồi sau khi tắt client.

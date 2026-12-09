@@ -1,16 +1,21 @@
-# Inspection before edits
+# Khảo sát trước đợt cập nhật CLI
 
-Base branch: main
-Base commit: da674cd826c1c18409fab8240e524e34cb632be1
-Repository: https://github.com/kelvincipher/Multi-Relay-Croc.git
-Source root: source/
-Toolchain required and available: Go 1.27.3 linux/amd64.
+Đây là ghi chép **trước khi sửa**, không phải mô tả lựa chọn mặc định hiện tại.
 
-CLI: source/src/cli/cli.go; send/receive call configureMultiRelay before public-relay discovery. Store, ssh, relay, help and version have independent paths.
-Selection: source/src/cli/multirelay.go and source/src/multirelay/config.go. Existing priority flag, environment, installed YAML; absence retains legacy mode. YAML schema in request is accepted. Strict fingerprint includes password variable names but excludes their values.
-Core: source/src/croc/croc.go loads config and resolves addresses. Relay.Password is used by control and data connections. Preserve those authentication call sites and protocol.
-Passwords: existing golang.org/x/term dependency available. Current Options.RelayPassword can be remembered, so the new password must not enter that field. Bind it privately to a parsed in-memory configuration excluded from Options JSON.
-Updates: source/src/cli/updatecheck.go checks schollz/croc; explicit updateCommand prepares the upstream updater. Default checks will be opt-in and update installation blocked in this fork.
-Build: source/Makefile uses CGO_ENABLED=0, trimpath and stripped binaries. Existing Windows distribution uses croc_no_tailcat; use the established relay-only tag for both deliverables.
-Minimum implementation: embed default YAML; extend loader with in-memory credential binding; pass optional parsed configuration into core; extend CLI selection and terminal password reader; default update checks off and block upstream installation. No transfer/frame/retry changes.
-Tests: add CLI/default/parser coverage; existing multirelay, core, crypto, relay tests and local normal/kill-A/kill-B process demos. Baseline known failures in TESTING.md must be rechecked rather than assumed.
+| Mục | Mốc khảo sát |
+|---|---|
+| Repository | `https://github.com/kelvincipher/Multi-Relay-Croc.git` |
+| Nhánh, base commit | `main`, `da674cd826c1c18409fab8240e524e34cb632be1` |
+| Thư mục Go | `source/` |
+| Toolchain | Go 1.27.3, Linux AMD64 |
+
+- CLI ở `source/src/cli/cli.go`: gửi/nhận gọi `configureMultiRelay` trước khi tìm relay public; store, SSH, relay, help và version có đường riêng.
+- Khi khảo sát, `multirelay.go`/`config.go` ưu tiên cờ, biến môi trường rồi YAML đã cài; không có cấu hình thì dùng chế độ cũ. Đợt cập nhật sau đó bổ sung cặp nhúng.
+- Core đọc cấu hình, phân giải địa chỉ và dùng `Relay.Password` cho cả control/data. Giữ các điểm xác thực và giao thức đó.
+- `Options.RelayPassword` có thể được ghi nhớ, nên mật khẩu mới phải gắn riêng vào pool trong RAM và bị loại khỏi JSON.
+- Đã có `golang.org/x/term`; không cần thêm thư viện đọc mật khẩu.
+- Bộ cập nhật trỏ tới `schollz/croc`; kế hoạch là tắt kiểm tra mặc định và chặn cài upstream trong fork.
+- Build dùng CGO tắt, `trimpath`, strip; giữ tag `croc_no_tailcat` cho binary phân phối.
+- Phạm vi sửa: nhúng YAML, gắn credential RAM, chuyển pool vào core, chọn chế độ CLI và prompt. Không sửa khung dữ liệu hoặc cơ chế retry.
+
+Kế hoạch kiểm chứng gồm test cấu hình/CLI, relay/crypto, demo thường/ngắt A/ngắt B, và đối chiếu lỗi baseline. Kết quả triển khai nằm trong [USABILITY_IMPLEMENTATION.md](../../USABILITY_IMPLEMENTATION.md).

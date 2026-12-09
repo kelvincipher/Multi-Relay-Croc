@@ -1,27 +1,11 @@
-# openSUSE development candidate
+# Candidate phát triển openSUSE
 
-This updates the existing `network/croc` recipe. The separate `.changes` file is
-for OBS. The inline spec changelog lets a direct local rpmbuild be linted; use
-the OBS-generated changelog when preparing the downstream source submission.
+Candidate upstream cập nhật recipe `network/croc`. File `.changes` dành cho OBS; changelog trong spec giúp lint local. Khi gửi source downstream, dùng changelog do OBS sinh. Trạng thái lịch sử ở [status.md](../status.md).
 
-The source is the published vendored v11.5.2 release archive. Its go.mod and go.sum
-match the Git tag. No dependency upgrade or feature removal is performed.
-The license expression follows the scan recorded in `../fedora/license-report.json`
-for the same module versions. All found vendor/internal notices and the Plan 9
-module's source license declaration are installed for review. The word-list
-license is included explicitly. Downstream licensing review remains required.
+Source là archive v11.5.2 đã vendor, `go.mod`/`go.sum` khớp tag; không nâng dependency hoặc bỏ tính năng. Biểu thức license theo [báo cáo Fedora](../fedora/license-report.json) với cùng module. Cài thông báo vendor/internal, khai báo giấy phép Plan 9 và license wordlist để review; vẫn cần đánh giá licensing downstream.
 
-Build with Go 1.27, golang-packaging and the current distro RPM tools. The recipe
-retains PIE, emits DWARF 4 for debugedit compatibility, and drops the obsolete
-external Go provides generator, which is unnecessary for a CLI package. It keeps
-the previous recipe's local/public-IP test exclusions. No relay unit or service
-scriptlet is installed.
+Build bằng Go 1.27, golang-packaging và RPM tool của distro. Recipe giữ PIE, dùng DWARF 4 cho debugedit, bỏ bộ sinh external Go provides không cần cho CLI, giữ loại trừ local/public-IP test cũ. Không cài service relay.
 
-Run `rpmbuild -ba croc.spec` and rpmlint locally, then an OBS build before a
-development-project submission. See `../status.md` for current checks. Leap's
-upstream static RPM installation test does not prove that Leap can build this
-source with its repository compiler.
+Chạy `rpmbuild -ba croc.spec`, rpmlint rồi OBS trước khi đề xuất cập nhật dự án phát triển. Cài được static RPM upstream trên Leap không chứng minh compiler trong kho Leap build được source này.
 
-The historical security ticket was closed after package removal. A successful
-package build does not justify Factory inclusion or resolve the incomplete
-file listing before acceptance. Review `../security-evidence.md` first.
+Ticket bảo mật lịch sử đóng sau khi package bị gỡ, không chứng minh mọi vấn đề đã được xử lý. Build đạt không đủ để vào Factory hoặc giải quyết việc thiếu danh sách file đầy đủ trước xác nhận. Đọc [bằng chứng bảo mật](../security-evidence.md) trước khi đề xuất xem xét lại.

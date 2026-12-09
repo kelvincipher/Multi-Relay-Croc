@@ -1,87 +1,32 @@
-# croc web
+# Giao diện web Croc
 
-The croc web client is a React/Vite app that sends and receives files, joins
-shared `croc ssh` terminals, and exchanges short direct text messages with
-ordinary `croc` CLI peers. Its production build and SSH WebAssembly runtime are embedded in
-the separate `croc-web` binary. `croc-web` serves the website, runtime
-configuration, health check, and opaque WebSocket-to-TCP bridge from one HTTP
-address. File metadata and contents remain encrypted between the browser and
-the other croc client.
+Đây là ứng dụng React/Vite **kế thừa từ Croc gốc**, không triển khai đường truyền Multi-Relay. Binary `croc-web` riêng nhúng website và WASM cho SSH, cung cấp asset, cấu hình runtime, health check cùng cầu nối WebSocket–TCP qua một địa chỉ HTTP.
 
-When the server is started with `--store-dir`, the UI also offers an explicit
-stored mode with a sender-selected finite lifetime. It encrypts file names,
-metadata, and 4 MiB chunks in the browser, uploads only ciphertext, and
-produces both a browser link and a CLI token. The transfer is deleted after its
-verified-download allowance or selected lifetime, whichever comes first. The
-normal direct-transfer mode remains the default.
+## Các chế độ
 
-Stored transfers use native Web Crypto (HKDF-SHA-256 and AES-256-GCM) and a
-small SHA-256 module worker. Uploading, inspecting, downloading, and verifying
-stored files use no WebAssembly. Direct files and text also run without
-WebAssembly; only SSH transport uses the Go runtime.
+| Chế độ | Khả năng |
+|---|---|
+| File trực tiếp | Gửi/nhận với peer Croc thông thường qua relay; mã hóa đầu cuối |
+| Văn bản | Tương thích `croc send --text`, tối đa 1 MiB UTF-8; kiểm tra trước hiển thị, không tải thành file |
+| Lưu để nhận sau | Chỉ bật khi server có `--store-dir`; mã hóa file/chunk 4 MiB, liên kết có khóa và thời hạn/lượt tải |
+| SSH | Chỉ tham gia terminal do CLI host; xterm.js và Go WASM riêng |
 
-Both send modes can display a QR code for the browser receive URL. Direct-mode
-codes open the receive page with the croc code filled in and connecting, while
-stored-mode codes contain the complete encrypted share link.
+Hai chế độ gửi file có thể hiển thị QR: mã trực tiếp điền mã nhận, mã store chứa toàn bộ liên kết có khóa. Tên/nội dung file vẫn được mã hóa giữa các endpoint.
 
-Direct mode also offers a secondary text composer compatible with
-`croc send --text`. Text is reviewed before display, verified in memory, and is
-never downloaded or placed in temporary storage. Text payloads are limited to
-1 MiB of UTF-8 content.
+File/văn bản dùng worker TypeScript khởi động khi cần: PAKE qua `@noble/curves` 2.4.0, JSON số lớn qua `lossless-json` 4.3.3, Web Crypto PBKDF2/HKDF/HMAC/AES-GCM, DEFLATE có giới hạn và XXH64 tăng dần. Sinh mã dùng danh sách EFF và `crypto.getRandomValues`; đọc mã/chọn relay không khởi động worker. Store dùng Web Crypto và worker SHA-256. Chỉ SSH tải `croc-ssh.wasm` cùng runtime Go.
 
-Direct protocol operations use a lazily started TypeScript module worker:
+Cần HTTPS hoặc localhost, Web Crypto và raw DEFLATE; thiếu khả năng thì lỗi trước kết nối, không có WASM fallback cho file/văn bản. SSH nhận lời mời sáu từ, xác thực vai trò và host key. Lời mời nằm trong fragment `#`, được xóa khỏi thanh địa chỉ, không đưa vào storage/log/analytics. Tiến độ gồm tổng/từng file, tốc độ và ETA bằng `arrival-time`.
 
-- PAKE over exactly pinned `@noble/curves` 2.4.0, with all five Go curves
-- lossless Go-compatible PAKE JSON through `lossless-json` 4.3.3
-- Web Crypto PBKDF2-SHA-256, identity-bound HKDF using HMAC, mutual confirmation,
-  and AES-GCM with reusable imported keys per transfer
-- browser Compression Streams for raw DEFLATE with bounded decompression
-- incremental zero-seed XXH64 using paired 32-bit words
+## Phát triển local
 
-Code generation uses the existing EFF list and `crypto.getRandomValues`.
-Code parsing and SHA-256 relay selection do not start the protocol worker.
-Files/text require current evergreen browsers on HTTPS or localhost with Web
-Crypto and raw DEFLATE Compression Streams. Missing capabilities produce an
-error before connecting. There is no WASM fallback. The Go interoperability
-oracle and shared vectors live in `testdata/`; `npm test` builds the oracle
-with the repository's pinned Go dependencies.
-
-SSH mode accepts a pasted six-word invitation and joins through the ordinary
-croc relay fallback. Shared PAKE authentication uses the native engine; the
-pinned SSH client runs in browser WASM, while
-the terminal uses xterm.js. The SSH UI, xterm.js, and the separate
-`croc-ssh.wasm` module are loaded only after SSH mode is selected. A host's
-role-specific browser links carry the invitation in the URL fragment, which is
-not sent to the server; the page removes it from the address bar after reading
-it and otherwise keeps it only in memory, not browser storage, logs, or
-analytics.
-
-Active sends and receives show total and per-file progress, measured bytes per
-second, and an ETA calculated with `arrival-time`.
-
-## Local development
-
-From this directory:
+Chạy tại `source/web/`:
 
 ```bash
 npm install
 npm run dev:stack
 ```
 
-This builds and embeds the complete client, then runs:
-
-```bash
-croc-web localhost:5173
-```
-
-The local shortcut binds directly to `localhost:5173`; both the website and
-WebSocket relay are available there. For frontend hot reloading, run:
-
-```bash
-npm run dev:hot
-```
-
-Useful checks:
+Lệnh build/nhúng client rồi chạy `croc-web localhost:5173`, phục vụ cả website và WebSocket. Dùng `npm run dev:hot` khi cần tự tải lại frontend.
 
 ```bash
 npm test
@@ -89,35 +34,21 @@ npm run test:e2e
 npm run typecheck
 npm run build
 npm run embed
-make build-web
-go test ./...
 ```
 
-`npm run embed` builds only SSH WASM and the Vite client and copies the result
-into
-the ignored `src/webassets/dist` directory, where Go's embed package includes
-it only in `croc-web`. The generated files are not committed. A deployed
-`croc-web` binary does not need this directory or any external static files.
+`npm run embed` build WASM SSH và Vite, chép tới `source/src/webassets/dist` đã bỏ qua trong Git. Chỉ `croc-web` nhúng bộ asset này; binary triển khai không cần thư mục static bên ngoài. Từ `source/` có thể dùng `make build-web` và `go test ./...`.
 
-The Playwright suite builds real `croc` and `croc-web` binaries, starts an
-isolated local croc relay and unified embedded server on temporary ports, then
-verifies file transfers byte-for-byte and a real CLI-hosted SSH session through
-the browser. Install the browsers once with
-`npx playwright install chromium firefox webkit`. Files, text, and Store run
-in Chromium, Firefox, and mobile-sized WebKit with WebAssembly disabled in
-pages and workers and all WASM/Go glue requests blocked. SSH integration runs
-separately in Chromium with WASM enabled. To test Store with ads and analytics
-configured, run
-`CROC_E2E_PRIVACY=1 npx playwright test stored-native.spec.ts` after `npm run embed`.
-Test processes use an isolated
-`CROC_CONFIG_DIR` and storage directory and do not read or change remembered
-croc settings.
+Playwright build CLI/web thật, relay cô lập và web server trên cổng tạm. Nó kiểm tra từng byte file và terminal SSH thực. Cài engine một lần:
 
-## Custom relay
+```bash
+npx playwright install chromium firefox webkit
+```
 
-The server fixes an ordered upstream host list and allowlists every TCP port so
-`/ws` cannot be used as an arbitrary network proxy. A one-host self-hosted
-pool can be configured with:
+File/văn bản/store chạy với WASM bị tắt/chặn trên Chromium, Firefox, WebKit mobile; SSH thử riêng với WASM. Sau embed, `CROC_E2E_PRIVACY=1 npx playwright test stored-native.spec.ts` kiểm tra store khi có cấu hình quảng cáo/analytics. Harness dùng `CROC_CONFIG_DIR` và storage riêng. Các lệnh trên là cách chạy, không phải kết quả kiểm thử mới trong đợt Việt hóa.
+
+## Relay riêng và endpoint
+
+Ví dụ cấu hình server web kế thừa với relay riêng:
 
 ```bash
 croc-web --pass YOUR_RELAY_PASSWORD \
@@ -127,106 +58,46 @@ croc-web --pass YOUR_RELAY_PASSWORD \
   files.example.com
 ```
 
-The server injects the authoritative ordered relay addresses and password as
-browser defaults through `/config.js`. Public clients use
-`1.getcroc.com,2.getcroc.com,3.getcroc.com,4.getcroc.com`; operators can provide another
-comma-separated order with `--relays`.
+`YOUR_RELAY_PASSWORD` chỉ là chỗ điền của ví dụ upstream; không dùng mật khẩu production trong lệnh/log chia sẻ. `--relays` là danh sách có thứ tự phân cách dấu phẩy, không phải schema cặp Multi-Relay. Pool public mặc định là `1.getcroc.com` tới `4.getcroc.com`. `/config.js` đưa danh sách và mật khẩu cấu hình vào mặc định trình duyệt, nên không dùng cơ chế này để giữ một mật khẩu bí mật khỏi người truy cập website.
 
-For generated direct sends, the browser stores the winning relay address in the
-functional `croc-best-relay` cookie for 30 days. Later sends reuse that exact
-address without probing or extending the cookie lifetime. Invalid pool entries
-are replaced automatically. A relay connection failure clears the cookie, so
-the next send races the configured pool again; clearing site cookies forces the
-same refresh manually.
+Cầu nối chỉ cho host/cổng trong danh sách cho phép. Với lần gửi sinh mã trực tiếp, cookie chức năng `croc-best-relay` giữ địa chỉ thắng 30 ngày, không gia hạn khi tái dùng. Relay lỗi hoặc entry không hợp lệ làm chọn lại; xóa cookie cũng buộc làm mới.
 
-The unified server exposes:
+| Endpoint | Chức năng |
+|---|---|
+| `GET /` | Website; curl/wget nhận installer theo hành vi kế thừa |
+| `GET /config.js` | Cấu hình runtime |
+| `GET /healthz` | Kiểm tra sống |
+| `GET /ws?relay=<index>&port=<port>` | WebSocket nhị phân, index/cổng phải được cho phép |
+| `/api/v1/store/transfers` | API lưu trữ khi bật `--store-dir` |
 
-- `GET /` and embedded static client assets; curl and wget receive the
-  installer script at `/` while browsers receive the web client
-- `GET /config.js`
-- `GET /healthz`
-- `GET /ws?relay=<zero-based-index>&port=<allowlisted-port>` upgraded to a
-  binary WebSocket; both values must be in the configured allowlists
-- `/api/v1/store/transfers` and its descendants when `--store-dir` is set
-
-## Production topology
-
-Run `croc-web` behind an HTTPS reverse proxy:
+## Triển khai
 
 ```bash
-croc-web --bind 127.0.0.1:9014 getcroc.com
+croc-web --bind 127.0.0.1:9014 files.example.com
 ```
 
-Optional Umami analytics are enabled only when both runtime variables are set:
+Đặt reverse proxy HTTPS phía trước, giữ `Host` và proxy toàn origin kể cả WebSocket tới cùng địa chỉ. TLS ở proxy. `--bind` mặc định `127.0.0.1:9014`; khi dùng địa chỉ loopback có port như `localhost:5173`, shortcut bind tại đó nếu không đặt cờ riêng.
+
+Umami chỉ bật khi có cả `UMAMI_URL` và `UMAMI_WEBSITE_ID`. Các sự kiện gồm `send-direct`, `send-with-storage`, `receive`, `ssh-browser-session`; URL báo cáo loại query/fragment, sự kiện SSH không đếm reconnect. Trang `/s/…` không chèn quảng cáo/analytics, kể cả link sai, vì script đọc được khóa trong fragment. Server còn ghi `installer-curl` sau GET installer thành công của curl, không đếm wget/HEAD; nội dung chỉ có hostname, `/`, tên sự kiện và phiên bản.
+
+Muốn lưu file mã hóa:
 
 ```bash
-UMAMI_URL=https://umami.schollz.com \
-UMAMI_WEBSITE_ID=website-uuid \
-croc-web --bind 127.0.0.1:9014 getcroc.com
+croc-web --bind 127.0.0.1:9014 \
+  --store-dir /var/lib/croc/store --store-max-transfer 1GiB \
+  --store-quota 5GiB --store-min-free 512MiB \
+  --store-max-expiration 2w files.example.com
 ```
 
-Successful browser transfers emit the custom events `send-direct`,
-`send-with-storage`, and `receive`; a successfully connected browser SSH
-session emits `ssh-browser-session` once, excluding automatic reconnections.
-When Umami is not configured, event tracking is disabled and transfers and SSH
-sessions behave identically. When configured, the server injects Umami's
-deferred script into page `<head>` elements except stored-link routes (`/s/…`).
-Stored-link pages exclude both ads and analytics scripts, including on invalid
-links, because scripts can read the fragment's decryption key. Umami records its normal
-pageviews, and custom activity events remove query strings and fragments from
-the reported URL. The server also emits the `installer-curl` event after
-successfully serving the installer script for a curl `GET /`; wget downloads
-and HEAD requests are not counted. This server-side event reports only the site
-hostname, `/` path, event name, and croc version.
+Thư mục phải riêng, bền vững, ghi được bởi tài khoản dịch vụ, không backup và chỉ một tiến trình giữ lock. Khai báo `--store-trusted-proxy CIDR` chỉ cho proxy tin cậy. Xem [lưu trữ mã hóa](../src/docs/STORED_TRANSFERS.md) để biết quota, TTL và rate limit.
 
-Proxy the complete origin—including WebSocket upgrades—to
-`127.0.0.1:9014`, preserving the original `Host` header. The server returns the
-site at `/` and the WebSocket bridge at `/ws`, so no split routing or external
-static file deployment is required. TLS certificates remain at the reverse
-proxy.
+## Giới hạn
 
-Temporary storage is disabled unless a directory is explicitly configured:
+- Một peer/một phiên truyền tại một thời điểm.
+- Có thể gửi nhiều file đã chọn, chưa gửi thư mục hoặc tự tạo ZIP trên web.
+- Nhận cấu trúc thư mục khi browser hỗ trợ directory access; tải từng file sẽ làm phẳng tên và thêm hậu tố khi trùng.
+- Không có local multicast, kết nối trực tiếp P2P giữa browser, hoặc truyền trực tiếp dùng hash khác xxhash. Hai browser vẫn có thể trao đổi qua relay.
+- Store chỉ nhận file thường; trình duyệt không resume sau khi đóng tab.
+- SSH chỉ tham gia qua relay, không host shell hay kết nối SSH tùy ý; bản relay-only không có tính năng này.
 
-```bash
-croc-web \
-  --bind 127.0.0.1:9014 \
-  --store-dir /var/lib/croc/store \
-  --store-max-transfer 1GiB \
-  --store-quota 5GiB \
-  --store-min-free 512MiB \
-  --store-max-expiration 2w \
-  getcroc.com
-```
-
-The store directory is locked to one server process and should be persistent,
-private, writable only by the croc service account, and excluded from backups.
-If a trusted reverse proxy supplies `X-Forwarded-For`, identify its network
-with repeatable `--store-trusted-proxy CIDR` flags; untrusted forwarding
-headers are ignored. See
-[`src/docs/STORED_TRANSFERS.md`](../src/docs/STORED_TRANSFERS.md) for all
-limits and operational details.
-
-`--bind` defaults to `127.0.0.1:9014`. When an explicit loopback website
-address with a port is used, such as `localhost:5173`, the local shortcut binds
-there unless `--bind` is explicitly provided.
-
-## Current boundaries
-
-- One peer and one transfer at a time.
-- Text messages are direct-only; stored mode accepts regular files only.
-- Multiple selected files can be sent; sending folders and ZIP creation are not
-  implemented.
-- Nested folders and empty folders sent by a CLI can be received when the
-  browser supports directory access. The individual-download fallback flattens
-  names and adds numeric suffixes for collisions.
-- Local multicast, direct browser-to-browser transfers, and non-xxhash live
-  transfers are not implemented.
-- Stored uploads accept regular files only. CLI stored downloads can resume
-  completed chunks; browser stored downloads stream when supported and do not
-  resume after the tab closes.
-- Browser SSH is join-only and relay-only. It cannot host a shell or connect to
-  an arbitrary SSH server; mobile terminal interaction is best-effort.
-- Current evergreen browsers are targeted; directory access depends on browser support.
-
-See [native transfer implementation and performance evidence](../src/docs/NATIVE_BROWSER_TRANSFERS.md)
-for protocol details, interoperability checks, and benchmark methods.
+Chi tiết giao thức và số đo lịch sử: [NATIVE_BROWSER_TRANSFERS.md](../src/docs/NATIVE_BROWSER_TRANSFERS.md).

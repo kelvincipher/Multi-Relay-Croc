@@ -1,61 +1,32 @@
-# Native browser file and text transfers
+# Truyền file và văn bản bằng API trình duyệt
 
-Direct files, direct text, and stored files run without WebAssembly. SSH uses
-the same native authentication primitives and retains its separate Go WASM
-transport. The CLI protocol version and relay deployment requirements are
-unchanged.
+Tài liệu mô tả tính năng **kế thừa từ Croc gốc**, không phải đường truyền Multi-Relay. File trực tiếp, văn bản và stored transfer không cần WebAssembly; chia sẻ SSH vẫn có mô-đun Go WASM riêng.
 
-## Implementation
+## Cách triển khai
 
-`web/src/protocol/engine.ts` exposes `CrocProtocolEngine`. Code generation,
-compatibility parsing, and SHA-256 relay selection stay on the calling thread;
-none starts a worker. A module worker starts on the first protocol operation
-and owns PAKE, AES-GCM cipher, compression, and incremental XXH64 contexts.
-Operations are ordered, and callers continue applying the existing transfer
-backpressure. Each data cipher imports its AES key once. Contexts have explicit
-release operations; closing or crashing a worker rejects pending requests and
-destroys its state. Cancellation during PAKE or hash allocation rejects the
-caller immediately and releases any handle returned later.
+`web/src/protocol/engine.ts` cung cấp `CrocProtocolEngine`. Sinh mã, đọc mã và chọn relay bằng SHA-256 chạy trên luồng gọi. Worker chỉ khởi động khi cần thao tác giao thức; nó giữ trạng thái PAKE, AES-GCM, nén và hash XXH64 tăng dần. Các thao tác có thứ tự và giữ cơ chế điều tiết tốc độ nhận dữ liệu. Worker đóng/lỗi sẽ hủy yêu cầu chờ và giải phóng trạng thái; hủy thao tác cũng thu hồi handle được cấp muộn.
 
-PAKE uses exactly pinned `@noble/curves` 2.4.0 and repository adapters for
-P-256, P-384, P-521, SIEC, and Ed25519. `lossless-json` 4.3.3 preserves Go's
-large decimal coordinates. The adapter reproduces fixed points, scalar
-normalization, Ed25519 clamping, public JSON field order, and all public null
-fields. It rejects invalid roles, unknown curves, oversized coordinate
-integers, and invalid points before deriving a session key. Key derivation
-uses the exact received wire bytes, including their representation.
+| Thành phần | Cách xử lý |
+|---|---|
+| PAKE | `@noble/curves` 2.4.0; P-256, P-384, P-521, SIEC và Ed25519 |
+| JSON PAKE | `lossless-json` 4.3.3 giữ số nguyên lớn và cách biểu diễn tương thích Go |
+| Khóa relay | Web Crypto PBKDF2-SHA-256, 100 vòng, 32 byte |
+| Khóa peer | HKDF gắn với danh tính và transcript; xác nhận khóa theo vai trò |
+| Khung AES-GCM | Nonce 12 byte, ciphertext, tag 16 byte; mỗi cipher nhập khóa một lần |
+| Nén | DEFLATE thô qua Compression Streams; giới hạn đầu ra và yêu cầu giải nén hoàn tất |
+| XXH64 | Seed 0, xử lý tăng dần bằng hai từ 32 bit, đuôi 32 byte, digest big endian 8 byte |
 
-Web Crypto supplies PBKDF2-SHA-256 with 100 iterations and 32-byte relay keys,
-HMAC-SHA-256, SHA-256, and AES-GCM. Peer keys use the existing identity-bound
-HKDF schedule and role-specific confirmation tags. Some Web Crypto providers
-cap HKDF's `info` argument at 1024 bytes, below croc's transcript size. The
-adapter therefore performs RFC 5869 extract and expand with Web Crypto HMAC;
-it neither truncates nor hashes the transcript before expansion. The Go
-oracle verifies identical traffic keys and confirmations.
+Một số Web Crypto giới hạn HKDF `info` ở 1.024 byte. Adapter thực hiện extract/expand RFC 5869 bằng HMAC, giữ nguyên transcript, không cắt/băm rút gọn trước khi dẫn xuất. Bộ oracle Go kiểm tra khóa và xác nhận giống nhau.
 
-AES-GCM retains the 12-byte nonce followed by ciphertext and the 16-byte tag.
-Browser `CompressionStream` and `DecompressionStream` use raw DEFLATE.
-Decompression counts output while reading, cancels on overflow, and requires
-successful stream completion. Browser and Go compressed bytes may differ;
-interoperability is checked by decompression in both directions. Empty browser
-DOMException messages remain errors across the worker boundary.
+Adapter giữ cách chuẩn hóa scalar, clamp Ed25519, thứ tự JSON và trường null của Go; từ chối vai trò, đường cong, điểm hoặc tọa độ không hợp lệ. Dẫn xuất khóa dùng đúng byte nhận trên wire. Input của caller được sao chép trước khi chuyển buffer cho worker.
 
-XXH64 uses paired 32-bit words, zero seed, incremental state with a 32-byte
-tail, and an eight-byte big-endian digest. Files are read incrementally.
-Caller-owned input is copied before transferring a backing buffer to the
-worker. Chunk sizes, eight-byte offsets, compression negotiation, hash caching,
-progress callbacks, destinations, and the 1 MiB UTF-8 text limit are retained.
-Store retains its SHA-256 worker and encrypted format.
+Chunk, offset 8 byte, thương lượng nén, cache hash và callback tiến độ giữ nguyên. Văn bản tối đa 1 MiB UTF-8. Stored transfer có worker SHA-256 riêng. Build loại `croc.wasm`/`croc-worker.js` cũ và chỉ sinh WASM cho SSH; không có fallback WASM cho file/văn bản.
 
-The build removes stale `croc.wasm` and `croc-worker.js` before Vite copies
-public assets. Only SSH WASM and its Go runtime are generated. There is no
-production WASM fallback for files or text. Direct transfers check Web Crypto
-and raw DEFLATE support before preparation or connection; HTTPS or localhost
-and a current evergreen browser are required.
+## Kiểm thử và điều kiện chạy
 
-## Validation
+Cần HTTPS hoặc localhost và trình duyệt có Web Crypto, raw DEFLATE. Thiếu khả năng cần thiết phải báo lỗi trước khi kết nối.
 
-Run from the repository root:
+Chạy từ `source/`:
 
 ```sh
 npm --prefix web test
@@ -64,98 +35,40 @@ npm --prefix web run embed
 go test ./... ./web/testdata/oracle
 ```
 
-Run from `web/` after embedding:
+Sau bước embed, chạy từ `source/web/`:
 
 ```sh
 CROC_E2E_PRIVACY=1 npx playwright test
 ```
 
-The frontend suite builds a test-only Go JSON-lines oracle against the pinned
-PAKE dependency and croc packages. Live exchanges cover JavaScript in both
-roles on every curve, unbound relay exchanges, all three identity-bound
-purposes, exact wire serialization, and derived keys and confirmations.
-Additional cases cover empty, short, and long password scalars; altered rooms
-and transcripts; wrong passwords; invalid roles, points and integers; unsupported
-versions; AES-GCM tampering; raw DEFLATE boundaries; fragmented XXH64; worker
-failure; cancellation; released contexts; and retained input buffers. Go and
-TypeScript both consume the frozen `web/testdata/native-vectors.json` fixture.
+Oracle JSON-lines dùng module PAKE Go đã khóa phiên bản, kiểm tra hai vai trò trên năm đường cong, ba mục đích xác thực, byte JSON, khóa và xác nhận. Các ca lỗi bao gồm mật khẩu sai, transcript/phòng bị đổi, số/điểm không hợp lệ, AES-GCM bị sửa, biên giải nén, XXH64 phân mảnh, lỗi worker, hủy và giải phóng context. Vector chung: `web/testdata/native-vectors.json`.
 
-The browser matrix runs Chromium, Firefox, and WebKit with a 390 × 844 mobile
-viewport for WebKit. It sets `WebAssembly` to `undefined` in pages and native
-worker scripts, blocks both WASM modules and Go/legacy worker glue, and asserts
-zero requests for those assets. It tests CLI-to-browser, browser-to-CLI, and
-browser-to-browser files and text; repeated transfers in the same pages;
-multiple and empty files; a large executable; legacy, three-word, four-word,
-and `yo-yo` codes; download fallback; nested destinations through a simulated
-File System Access picker; and wrong-password rejection before metadata.
-Browser-side primitive probes also exercise all five curves and malformed,
-truncated, exact-limit, and oversized compressed output. The Store suite
-preserves privacy, corruption, consumption, and cancellation checks. The two
-SSH integration tests run with WASM enabled and execute real CLI-hosted shell
-commands. CI runs this complete matrix.
+Ma trận trình duyệt gồm Chromium, Firefox và WebKit kích thước 390 × 844. File/văn bản/store được thử với `WebAssembly` bị vô hiệu hóa và chặn tải WASM; SSH được thử riêng với WASM. Bao phủ CLI ↔ trình duyệt, trình duyệt ↔ trình duyệt qua relay, nhiều/rỗng/lớn, định dạng mã, lưu thư mục, tải dự phòng và mật khẩu sai trước metadata.
 
-Local acceptance on 2026-10-22: 88 browser tests passed, including the two SSH
-tests. The frontend suite, type checking, embedded-asset checks, Go packages,
-and shared Go vectors also passed. The isolated test relay uses higher
-admission limits because the matrix repeatedly joins the same fixture rooms
-from localhost; production defaults are unchanged.
+Bản ghi upstream ngày **22/10/2026** ghi 88 E2E PASS, gồm hai ca SSH, cùng unit/typecheck/Go/vector. Đây là kết quả lịch sử, chưa được chạy lại trong đợt Việt hóa.
 
-## Local performance observations
+## Số đo hiệu năng lịch sử
 
-Measured on local macOS arm64 with Chromium 149.0.7827.55. Microbenchmark
-values below are medians of three fresh browser contexts. The source baseline
-is `a5f4c54a7576e88911b7cb293fcfc6f8a431f8be`.
+Máy macOS arm64, Chromium 149.0.7827.55; trung vị ba context mới, trừ phép truyền chỉ đo một lần. Baseline: `a5f4c54a7576e88911b7cb293fcfc6f8a431f8be`.
 
-| Measurement | Go WASM baseline | Native engine |
-| --- | ---: | ---: |
-| Additional direct protocol worker/runtime assets, raw bytes | 6,489,668 | 75,683 |
-| Engine import to first hash context, ms | 44.4 | 21.8 |
-| Incremental XXH64, MiB/s | 1523.8 | 252.7 |
-| 32 KiB encrypt/decrypt round trips, MiB/s | 16.5 | 325.2 |
-| 16 MiB CLI → browser fixture, MiB/s (one run) | 13.3 | 28.1 |
-| Retained worker JS heap + backing storage + WASM linear memory after GC, MiB | 10.26 | 2.64 |
+| Phép đo | Go WASM cũ | API trình duyệt |
+|---|---:|---:|
+| Asset riêng của giao thức trực tiếp, byte chưa nén | 6.489.668 | 75.683 |
+| Import tới tạo context hash đầu tiên, ms | 44,4 | 21,8 |
+| XXH64 tăng dần, MiB/s | 1523,8 | 252,7 |
+| Mã hóa/giải mã chunk 32 KiB, MiB/s | 16,5 | 325,2 |
+| CLI → trình duyệt, fixture 16 MiB, MiB/s | 13,3 | 28,1 |
+| Heap/buffer/WASM sau GC, MiB | 10,26 | 2,64 |
 
-These are local observations, not production or mobile performance guarantees.
-The startup probe uses Vite's development server: the first run can include
-module transformation, and browser contexts are cold while the server and OS
-caches warm. The raw asset comparison excludes the common application bundle,
-images, and the separately retained SSH assets; it measures uncompressed
-representations rather than HTTP transfer sizes.
+Đây không phải cam kết hiệu năng production/mobile. Đo khởi động qua Vite có thể chịu chi phí biến đổi module; cache server/OS ấm dần. Kích thước asset loại bundle chung/ảnh/SSH và không phải số byte HTTP. Phép hash xử lý 64 MiB theo block 1 MiB; phép chunk chạy 512 vòng, tính plaintext một lần dù có cả mã hóa và giải mã. Truyền 16 MiB tính cả xác nhận UI và kiểm tra file. Số đo bộ nhớ không phải RSS/đỉnh của toàn trình duyệt; Blob fallback vẫn có thể giữ cả file và giới hạn 256 MiB.
 
-The hash probe writes 64 MiB in 1 MiB blocks through the worker. The chunk probe
-performs 512 uncompressed 32 KiB encrypt/decrypt round trips using a reusable
-cipher. Its rate counts plaintext bytes once, including worker dispatch and
-both crypto operations. The transfer probe uses the same deterministic,
-incompressible 16 MiB file through a real CLI, relay, bridge, and browser;
-its timer includes accepting the offer and verifying the resulting download,
-including UI polling. It is a single observation in each implementation.
+XXH64 TypeScript chậm hơn trong phép đo này, trong khi khởi động, bộ nhớ giữ lại và AES-GCM được cải thiện. Điều kiện chấp nhận vẫn là tương thích, giới hạn bộ nhớ, hủy đúng và không dùng WASM cho file/văn bản.
 
-Memory figures use Chromium's worker `Runtime.getHeapUsage` after an explicit
-GC, plus the Go runtime's allocated WASM linear-memory size. They are not total
-browser RSS or peak memory. Hash state does not retain the processed 64 MiB;
-file reads and chunk processing remain bounded. The existing Blob download
-fallback still buffers a destination file, and its existing 256 MiB limit is
-unchanged.
-
-XXH64 is slower in TypeScript than Go WASM in this probe. The native engine
-reduces direct-transfer startup assets and retained runtime memory, while
-Web Crypto substantially improves the chunk round trip in this environment.
-Correct interoperability, bounded processing memory, cancellation, and zero
-WASM use for files and text remain the acceptance conditions.
-
-Raw results are in `web/testdata/native-performance.json`. Repeat the worker
-measurements from `web/` with:
+Kết quả gốc: `web/testdata/native-performance.json`. Chạy trong `source/web/`:
 
 ```sh
 node scripts/benchmark-engine.mjs --baseline-ref=a5f4c54a7576e88911b7cb293fcfc6f8a431f8be --output=.e2e/baseline.json
 node scripts/benchmark-engine.mjs --output=.e2e/native.json
 ```
 
-The baseline option reads historical files with `git show`, builds them in an
-ignored temporary directory, and serves them only to the benchmark. It does
-not change the checkout or add a production fallback. For transfer timing,
-set `CROC_E2E_PERF_FIXTURE` to an absolute file path and
-`CROC_E2E_PERF_OUTPUT` to an absolute JSON output path, then run the Chromium
-`large croc executable` Playwright test. Capturing the old transfer baseline
-requires the original engine build; the saved baseline is included above.
-
+Baseline được đọc bằng `git show` và build trong thư mục tạm, không thay checkout. Phép truyền lớn dùng `CROC_E2E_PERF_FIXTURE`, `CROC_E2E_PERF_OUTPUT` là đường dẫn tuyệt đối rồi chạy test Playwright Chromium `large croc executable`.
