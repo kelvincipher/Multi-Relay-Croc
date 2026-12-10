@@ -20,15 +20,16 @@ func TestMultiRelayInMemoryConfiguration(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("CROC_REMOTE_RELAY_PASS", "environment-must-not-replace-runtime-password")
-			a, b := mrStartRelay(t, "relay-a"), mrStartRelay(t, "relay-b")
+			_, relays := mrPool(t)
 			config, err := multirelay.Builtin()
 			if err != nil {
 				t.Fatal(err)
 			}
-			for lane, relay := range []*mrTestRelay{a, b} {
-				config.Pairs[0].Relays[lane].Address = relay.config.Address
-				config.Pairs[0].Relays[lane].ControlPort = relay.config.ControlPort
-				config.Pairs[0].Relays[lane].DataPort = relay.config.DataPort
+			for index, relay := range relays {
+				target := &config.Pairs[index/2].Relays[index%2]
+				target.Address = relay.config.Address
+				target.ControlPort = relay.config.ControlPort
+				target.DataPort = relay.config.DataPort
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -99,18 +100,18 @@ func TestMultiRelayInMemoryUnreachableFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var listeners []net.Listener
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 4*len(config.Pairs); i++ {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
 		}
 		listeners = append(listeners, listener)
 	}
-	for lane := range config.Pairs[0].Relays {
-		relay := &config.Pairs[0].Relays[lane]
+	for index := 0; index < 2*len(config.Pairs); index++ {
+		relay := &config.Pairs[index/2].Relays[index%2]
 		relay.Address = "127.0.0.1"
-		relay.ControlPort = listeners[2*lane].Addr().(*net.TCPAddr).Port
-		relay.DataPort = listeners[2*lane+1].Addr().(*net.TCPAddr).Port
+		relay.ControlPort = listeners[2*index].Addr().(*net.TCPAddr).Port
+		relay.DataPort = listeners[2*index+1].Addr().(*net.TCPAddr).Port
 	}
 	for _, listener := range listeners {
 		listener.Close()

@@ -21,14 +21,16 @@ Dùng binary của dự án trên cả hai máy. Không cần Go hoặc YAML n�
 
 Trên Linux, cấp quyền chạy một lần bằng `chmod +x ./croc`. Người nhận mở terminal tại thư mục muốn lưu file. Hai bên nhập mật khẩu truy cập relay ở ô nhập ẩn; người gửi chia sẻ mã truyền để người nhận nhập và xác nhận. **Mật khẩu relay khác mã truyền file.** Chương trình không lưu mật khẩu đã nhập.
 
-Cặp mặc định được nhúng trong binary:
+Hai cặp được nhúng theo thứ tự **primary A+B → backup C+D**:
 
 | Relay | Địa chỉ | Cổng điều khiển | Cổng dữ liệu |
 |---|---|---:|---:|
-| A | `34.1.199.227` | 19009 | 19010 |
-| B | `35.213.116.148` | 19009 | 19010 |
+| A (primary, chẵn, Singapore) | `34.1.199.227` | 19009 | 19010 |
+| B (primary, lẻ, Tokyo) | `35.213.116.148` | 19009 | 19010 |
+| C (backup, chẵn, Singapore) | `34.1.201.36` | 19009 | 19010 |
+| D (backup, lẻ, Tokyo) | `35.213.106.112` | 19009 | 19010 |
 
-Cả hai dịch vụ phải đang chạy và cho phép kết nối TCP. Cặp nhúng chỉ có một cặp chính, **chưa có cặp dự phòng trên cloud**. Địa chỉ chính thức trong mã nguồn nằm ở [defaults.yaml](source/src/multirelay/defaults.yaml).
+Cả bốn relay cần phần mềm tương thích, cùng mật khẩu truy cập và mở hai cổng TCP. C/D đã có VM nhưng dịch vụ chưa được xác minh độc lập; cấu hình mới không chứng minh failover cloud đã chạy thành công. Hai client phải dùng cùng danh sách cặp có thứ tự. Tiến độ chỉ được giữ khi client còn chạy, không có checkpoint sau khi thoát. Địa chỉ chính thức trong mã nguồn nằm ở [defaults.yaml](source/src/multirelay/defaults.yaml).
 
 ## Cấu hình riêng
 

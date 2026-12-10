@@ -1,6 +1,6 @@
 # Kiểm tra thủ công trước khi demo
 
-Dùng cùng bản chương trình trên hai máy. Hai relay cloud phải đang chạy và mở TCP `19009`/`19010`. Chuẩn bị file thường **lớn hơn 32.768 byte**; lấy mật khẩu relay riêng từ người quản lý. Đây là các bước cần thực hiện, không phải tuyên bố mọi máy đã được kiểm tra.
+Dùng cùng bản chương trình trên hai máy. Bốn relay cloud phải đang chạy và mở TCP `19009`/`19010`. Chuẩn bị file thường **ít nhất 8 MiB**; lấy mật khẩu relay riêng từ người quản lý. Đây là các bước cần thực hiện, không phải tuyên bố mọi máy đã được kiểm tra.
 
 ## Truyền file và kiểm tra toàn vẹn
 
@@ -42,4 +42,16 @@ python3 scripts/multirelay/demo.py --binary ../bin/release/croc --kill b
 
 Script tạo bốn relay local. Hai ca ngắt phải chuyển cả hai client sang cặp `backup`, hoàn tất và cho hash khớp. Việc backup không gửi lại chunk đã xác minh được kiểm tra sâu hơn bằng integration test trong [TESTING.md](TESTING.md).
 
-Hai VM cloud hiện tại chỉ tạo một cặp. Nếu dừng một VM khi dùng cấu hình nhúng, kết quả đúng là lỗi sau khi hết cặp, không phải tiếp tục qua VM còn lại. Chỉ thử ngắt cloud khi có thể gián đoạn dịch vụ và nhớ khởi động lại relay. Bốn process local không chứng minh cách ly hạ tầng.
+## Checklist nghiệm thu cloud (chưa thực hiện)
+
+- [ ] Cả hai client dùng binary mới, không bị YAML riêng/cấu hình cũ ghi đè; primary A+B trước backup C+D. Dùng file ít nhất 8 MiB.
+- [ ] Xác minh độc lập C và D: tên service thật, binary, phiên bản, trạng thái systemd và hai listener; bốn relay dùng phần mềm tương thích và cùng mật khẩu `CROC_PASS`. Không in mật khẩu hay nội dung Environment của service vào log.
+- [ ] Kiểm tra chỉ đọc trên từng VM: `systemctl list-units --type=service --all '*croc*'`; gán `relay_service` bằng tên tìm được rồi chạy `systemctl is-active "$relay_service"`, `systemctl status "$relay_service" --no-pager`, `sudo ss -lntp '( sport = :19009 or sport = :19010 )'`. Với đường dẫn binary thực tế, chạy `--version` và `sha256sum`.
+- [ ] Hash binary A đã được chủ dự án xác minh: `6d678882604ce8a4af0d80935b58d5a5543d377fa734095d3d4e581a52def1ec`; B chưa được đối chiếu độc lập. Không yêu cầu hash server trùng hash client mới.
+- [ ] Kiểm tra TCP từ máy client tới bốn IP trong [hướng dẫn](SETUP_GUIDE.md): Linux `nc -vz IP 19009` và `nc -vz IP 19010`; PowerShell `Test-NetConnection IP -Port 19009` và tương tự `19010`. Port mở chưa chứng minh xác thực relay thành công.
+- [ ] Truyền bình thường: hoàn tất bằng A+B; so SHA-256 hai đầu.
+- [ ] Khi có lịch thử được chủ hệ thống cho phép, gây mất kết nối A riêng rồi B riêng từ môi trường thử/client (không thay đổi/restart A/B đang phục vụ). Dùng cách chặn kết nối tạm thời có thể hoàn tác và đủ thời gian để quan sát; cả hai client phải báo chuyển `backup`, hash vẫn khớp.
+- [ ] Thử chặn cả hai cặp từ client: lỗi hết cặp, không có fallback public/single-relay. Hoàn tác chặn sau mỗi ca. Test local có instrumentation mới chứng minh backup không gửi lại chunk đã xác minh.
+- [ ] Kiểm tra native Windows: `--version`, prompt ẩn/Ctrl-C, Linux → Windows, Windows → Linux và Windows → Windows nếu cần; so hash file và binary bằng `Get-FileHash -Algorithm SHA256`.
+
+Không thực hiện ngắt/redeploy máy chủ cloud trong đợt cập nhật này. Bốn process local chứng minh chức năng, không chứng minh cách ly hạ tầng hay nghiệm thu cloud. Failover giữ chunk đã xác minh khi tiến trình còn sống; tắt client sẽ mất trạng thái resume trong RAM.

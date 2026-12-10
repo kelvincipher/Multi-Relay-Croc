@@ -34,7 +34,7 @@ python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill a
 python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill b
 ```
 
-Script tự tạo/dọn bốn relay và hai client. Ca thường truyền 262.148 byte; hai ca ngắt truyền 8.388.612 byte, kiểm tra đổi cặp ở cả hai client và so sánh SHA-256. Để demo Windows/cloud thật, dùng [hướng dẫn kiểm tra thủ công](MANUAL_ACCEPTANCE.md).
+Script tự tạo/dọn bốn relay và hai client. Cả ba ca truyền 8.388.612 byte, kiểm tra đổi cặp ở cả hai client và so sánh SHA-256. Để demo Windows/cloud thật, dùng [hướng dẫn kiểm tra thủ công](MANUAL_ACCEPTANCE.md).
 
 ## Kiểm thử hồi quy
 
@@ -43,6 +43,10 @@ go test -tags croc_no_tailcat ./... -skip '^(TestStoreCommandUploads|TestLocalIP
 ```
 
 Bốn tên loại trừ là các lỗi môi trường đã được hồ sơ cũ đối chiếu trên baseline: stored upload trả `upstream failure`, xác định local IP không thành công, hoặc netlink không được cấp quyền. Không sửa/xóa test để che lỗi. Lệnh có loại trừ không đồng nghĩa toàn bộ `go test ./...` đều đạt.
+
+## Cập nhật cặp backup C+D
+
+Cấu hình nhúng hiện có chính xác hai cặp primary A+B rồi backup C+D. Test builtin kiểm tra cả bốn địa chỉ/cổng, thứ tự cặp và lane, fingerprint, trùng ID/endpoint và cấu hình custom một cặp. Test pool trong RAM thay địa chỉ cả bốn relay bằng loopback, không thử kết nối VM cloud. Integration failover A và B truyền hơn 8 MiB, kiểm tra SHA-256 và chunk đã xác minh không bị gửi lại. Kết quả lượt hiện tại, lệnh chạy và giới hạn nằm ở [CLOUD_BACKUP_IMPLEMENTATION.md](CLOUD_BACKUP_IMPLEMENTATION.md). Checklist cloud ở [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md).
 
 ## Đọc kết quả theo đúng mốc
 

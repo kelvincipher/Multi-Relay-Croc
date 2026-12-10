@@ -1,0 +1,1004 @@
+{
+  "regression": {
+    "test_and_subtest_counts": {
+      "pass": 1439,
+      "skip": 3,
+      "fail": 8
+    },
+    "package_counts": {
+      "pass": 31,
+      "skip": 3,
+      "fail": 3
+    },
+    "failed_tests": [
+      {
+        "package": "github.com/schollz/croc/v11/internal/tailcat",
+        "test": "TestHalfClose"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/internal/tailcat",
+        "test": "TestTailcat"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/store_defaults"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/utils",
+        "test": "TestLocalIP"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/store_custom"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/send_defaults"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/send_custom"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads"
+      }
+    ],
+    "skipped_tests": [
+      {
+        "package": "github.com/schollz/croc/v11/internal/update",
+        "test": "TestProtectedInstallation"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/webassets",
+        "test": "TestEmbeddedClientContainsNativeWorkersAndSSHWasm"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/croc",
+        "test": "TestGetFilesInfoSkipsDirectoryJunctions"
+      }
+    ],
+    "failure_output": [
+      {
+        "Time": "2026-12-10T09:53:13.60306563+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== RUN   TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.603069335+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== PAUSE TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.603078068+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== RUN   TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.603080963+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== PAUSE TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.605011505+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== CONT  TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.605398728+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== CONT  TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.6083025+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:63: DERP httpsrv listener: 127.0.0.1:39921\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608381659+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat_test.go:145: DERP httpsrv listener: 127.0.0.1:35555\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608822864+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:64: DERPMap: {\"Regions\":{\"1\":{\"RegionID\":1,\"RegionCode\":\"test\",\"RegionName\":\"\",\"Nodes\":[{\"Name\":\"t1\",\"RegionID\":1,\"HostName\":\"127.0.0.1\",\"IPv4\":\"127.0.0.1\",\"IPv6\":\"none\",\"STUNPort\":52747,\"DERPPort\":39921,\"InsecureForTests\":true,\"STUNTestIP\":\"127.0.0.1\"}]}}}\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608829964+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.60883367+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat_test.go:190: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted\n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608837476+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608842403+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    stuntest.go:65: STUN server shutdown\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608845758+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:97: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted\n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608850886+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "--- FAIL: TestHalfClose (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608856384+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    stuntest.go:65: STUN server shutdown\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.608859329+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "--- FAIL: TestTailcat (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.659423918+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads",
+        "Output": "=== RUN   TestStoreCommandUploads\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:13.659428865+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "=== RUN   TestStoreCommandUploads/store_defaults\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534060541+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534103306+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tError Trace:\t/workspace/scratch/31e16e101d2d/Multi-Relay-Croc/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534107542+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534110206+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534112329+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/store_defaults\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.53425223+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "--- FAIL: TestStoreCommandUploads/store_defaults (3.88s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:17.534354914+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "=== RUN   TestStoreCommandUploads/store_custom\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628627618+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "=== RUN   TestLocalIP\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628637553+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "[0;31;1m[error]\t[0m2026/12/10 09:53:18 logger.go:142: dial udp 8.8.8.8:80: connect: network is unreachable\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628652516+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.62866188+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "    utils_test.go:426: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628666767+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tError Trace:\t/workspace/scratch/31e16e101d2d/Multi-Relay-Croc/source/src/utils/utils_test.go:426\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628670563+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tError:      \tShould be true\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628672796+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tTest:       \tTestLocalIP\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:18.628675741+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "--- FAIL: TestLocalIP (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.383237532+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.386367884+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tError Trace:\t/workspace/scratch/31e16e101d2d/Multi-Relay-Croc/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.38645793+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.386536558+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.386540324+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/store_custom\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.387303012+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "--- FAIL: TestStoreCommandUploads/store_custom (3.85s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:21.387629534+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "=== RUN   TestStoreCommandUploads/send_defaults\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.203139461+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.20319887+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tError Trace:\t/workspace/scratch/31e16e101d2d/Multi-Relay-Croc/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.203291951+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.203303989+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.203307885+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/send_defaults\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.204054619+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "--- FAIL: TestStoreCommandUploads/send_defaults (3.82s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:25.204071705+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "=== RUN   TestStoreCommandUploads/send_custom\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.4137171+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.413897722+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tError Trace:\t/workspace/scratch/31e16e101d2d/Multi-Relay-Croc/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.413931553+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.413935749+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.413947117+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/send_custom\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.415503425+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "--- FAIL: TestStoreCommandUploads/send_custom (3.21s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:28.415624487+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads",
+        "Output": "--- FAIL: TestStoreCommandUploads (14.76s)\n",
+        "OutputType": "frame"
+      }
+    ]
+  },
+  "baseline": {
+    "test_and_subtest_counts": {
+      "fail": 8
+    },
+    "package_counts": {
+      "fail": 3
+    },
+    "failed_tests": [
+      {
+        "package": "github.com/schollz/croc/v11/src/utils",
+        "test": "TestLocalIP"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/internal/tailcat",
+        "test": "TestHalfClose"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/internal/tailcat",
+        "test": "TestTailcat"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/store_defaults"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/store_custom"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/send_defaults"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads/send_custom"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/cli",
+        "test": "TestStoreCommandUploads"
+      }
+    ],
+    "skipped_tests": [],
+    "failure_output": [
+      {
+        "Time": "2026-12-10T09:53:36.836038176+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads",
+        "Output": "=== RUN   TestStoreCommandUploads\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.836061561+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "=== RUN   TestStoreCommandUploads/store_defaults\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.836268202+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "[debug]\t09:53:36 service.go:431: stored-transfer cleanup: scanned=0 processed=0 busy=0 scan_errors=0 transfer_errors=0\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845545301+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "=== RUN   TestLocalIP\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845718461+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "[0;31;1m[error]\t[0m2026/12/10 09:53:36 logger.go:142: dial udp 8.8.8.8:80: connect: network is unreachable\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845726033+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845886514+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "    utils_test.go:426: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845891682+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tError Trace:\t/tmp/croc-backup-baseline/source/src/utils/utils_test.go:426\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845894266+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tError:      \tShould be true\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845897932+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "        \tTest:       \tTestLocalIP\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:36.845903821+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/utils",
+        "Test": "TestLocalIP",
+        "Output": "--- FAIL: TestLocalIP (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.917450813+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== RUN   TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.917467398+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== PAUSE TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.917473317+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== RUN   TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.91747531+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== PAUSE TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.917479686+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "=== CONT  TestTailcat\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.917482721+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "=== CONT  TestHalfClose\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920796991+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat_test.go:145: DERP httpsrv listener: 127.0.0.1:37151\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920813535+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:63: DERP httpsrv listener: 127.0.0.1:43077\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920816971+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920821367+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    tailcat_test.go:190: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted\n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920824642+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:64: DERPMap: {\"Regions\":{\"1\":{\"RegionID\":1,\"RegionCode\":\"test\",\"RegionName\":\"\",\"Nodes\":[{\"Name\":\"t1\",\"RegionID\":1,\"HostName\":\"127.0.0.1\",\"IPv4\":\"127.0.0.1\",\"IPv6\":\"none\",\"STUNPort\":60204,\"DERPPort\":43077,\"InsecureForTests\":true,\"STUNTestIP\":\"127.0.0.1\"}]}}}\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.92083009+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "    stuntest.go:65: STUN server shutdown\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920834587+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestHalfClose",
+        "Output": "--- FAIL: TestHalfClose (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920840887+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat.go:392:         [server] monitor: monitor_linux: AF_NETLINK RTMGRP failed, falling back to polling\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920853385+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    tailcat_test.go:97: server Start: netmon.New: route ip+net: netlinkrib: operation not permitted\n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.92085607+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "    stuntest.go:65: STUN server shutdown\n"
+      },
+      {
+        "Time": "2026-12-10T09:53:39.920858323+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/internal/tailcat",
+        "Test": "TestTailcat",
+        "Output": "--- FAIL: TestTailcat (0.00s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.633388713+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.635827077+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tError Trace:\t/tmp/croc-backup-baseline/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.63585607+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.636515997+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.636521054+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/store_defaults\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.636984897+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_defaults",
+        "Output": "--- FAIL: TestStoreCommandUploads/store_defaults (5.80s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:42.63744809+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "=== RUN   TestStoreCommandUploads/store_custom\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.917848275+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.918682001+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tError Trace:\t/tmp/croc-backup-baseline/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.918719317+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.919045388+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.919049965+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/store_custom\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.919304157+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/store_custom",
+        "Output": "--- FAIL: TestStoreCommandUploads/store_custom (4.29s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:46.919587203+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "=== RUN   TestStoreCommandUploads/send_defaults\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.502928245+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503048987+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tError Trace:\t/tmp/croc-backup-baseline/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503052622+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503054956+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503056829+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/send_defaults\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503107135+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_defaults",
+        "Output": "--- FAIL: TestStoreCommandUploads/send_defaults (3.58s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:50.503118712+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "=== RUN   TestStoreCommandUploads/send_custom\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.817584653+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "    store_test.go:217: \n",
+        "OutputType": "error"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.81775515+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tError Trace:\t/tmp/croc-backup-baseline/source/src/cli/store_test.go:217\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.817759486+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tError:      \tReceived unexpected error:\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.817768019+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \t            \tupstream failure\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.817771785+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "        \tTest:       \tTestStoreCommandUploads/send_custom\n",
+        "OutputType": "error-continue"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.818517106+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads/send_custom",
+        "Output": "--- FAIL: TestStoreCommandUploads/send_custom (4.32s)\n",
+        "OutputType": "frame"
+      },
+      {
+        "Time": "2026-12-10T09:53:54.818580311+07:00",
+        "Action": "output",
+        "Package": "github.com/schollz/croc/v11/src/cli",
+        "Test": "TestStoreCommandUploads",
+        "Output": "--- FAIL: TestStoreCommandUploads (17.98s)\n",
+        "OutputType": "frame"
+      }
+    ]
+  },
+  "filtered": {
+    "test_and_subtest_counts": {
+      "pass": 1439,
+      "skip": 3
+    },
+    "package_counts": {
+      "pass": 34,
+      "skip": 3
+    },
+    "failed_tests": [],
+    "skipped_tests": [
+      {
+        "package": "github.com/schollz/croc/v11/internal/update",
+        "test": "TestProtectedInstallation"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/webassets",
+        "test": "TestEmbeddedClientContainsNativeWorkersAndSSHWasm"
+      },
+      {
+        "package": "github.com/schollz/croc/v11/src/croc",
+        "test": "TestGetFilesInfoSkipsDirectoryJunctions"
+      }
+    ],
+    "failure_output": []
+  }
+}

@@ -15,7 +15,7 @@ Không tự chuyển sang một relay, Tailcat, truyền trực tiếp hoặc l�
 
 Linux: `./croc send file.zip` ở máy gửi, `./croc` ở máy nhận. Windows: `.\croc.exe send "file.zip"` và `.\croc.exe`. Nhập mật khẩu relay ẩn rồi trao đổi mã truyền riêng. Không cần YAML cho trường hợp thông thường.
 
-Cặp nhúng: A `34.1.199.227`, B `35.213.116.148`; cổng điều khiển `19009`, dữ liệu `19010`. Cả hai relay phải hoạt động. Cấu hình này chỉ có cặp chính; cặp dự phòng cần cấu hình riêng. Nguồn địa chỉ là `src/multirelay/defaults.yaml`.
+Pool nhúng có primary A `34.1.199.227` + B `35.213.116.148`, tiếp theo backup C `34.1.201.36` + D `35.213.106.112`; mỗi cặp giữ thứ tự chẵn/lẻ, dùng TCP điều khiển `19009`, dữ liệu `19010`. Cả bốn cần phần mềm tương thích và cùng mật khẩu relay; hai client cần cấu hình có thứ tự giống nhau. C/D chưa được xác minh dịch vụ độc lập, chưa có kết quả failover cloud cho cấu hình mới. Nguồn địa chỉ là `src/multirelay/defaults.yaml`.
 
 ## Phạm vi và giới hạn
 

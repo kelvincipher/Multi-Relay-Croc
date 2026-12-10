@@ -12,3 +12,16 @@ pairs:
         control_port: 19009
         data_port: 19010
         password_env: CROC_REMOTE_RELAY_PASS
+
+  - id: backup
+    relays:
+      - id: relay-c
+        address: 34.1.201.36
+        control_port: 19009
+        data_port: 19010
+        password_env: CROC_REMOTE_RELAY_PASS
+      - id: relay-d
+        address: 35.213.106.112
+        control_port: 19009
+        data_port: 19010
+        password_env: CROC_REMOTE_RELAY_PASS

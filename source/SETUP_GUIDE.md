@@ -15,13 +15,20 @@ Hai bên nhập mật khẩu relay khi được hỏi; ký tự không hiện tr
 
 Sau khi hoàn tất, so sánh `sha256sum file.zip` trên Linux hoặc `Get-FileHash .\file.zip -Algorithm SHA256` trên PowerShell.
 
-## Cặp relay mặc định
+## Các cặp relay mặc định
 
-Cấu hình được nhúng từ `src/multirelay/defaults.yaml`: A `34.1.199.227`, B `35.213.116.148`; cả hai dùng TCP điều khiển `19009` và dữ liệu `19010`. A chuyển chunk chẵn, B chuyển chunk lẻ.
+Cấu hình được nhúng từ `src/multirelay/defaults.yaml`, theo đúng thứ tự:
 
-Cả hai dịch vụ phải hoạt động và firewall cho phép kết nối. Nếu chạy relay trong terminal foreground, giữ tiến trình/phiên đó sống; nếu đã cài service, kiểm tra service đang chạy. Tài liệu này không tự thay cấu hình triển khai trên VM.
+| Cặp | Relay chẵn | Relay lẻ |
+|---|---|---|
+| primary | A: `34.1.199.227` (Singapore) | B: `35.213.116.148` (Tokyo) |
+| backup | C: `34.1.201.36` (Singapore) | D: `35.213.106.112` (Tokyo) |
 
-Cặp nhúng chưa có backup cloud. Một relay hỏng có thể làm truyền thất bại; chương trình không chuyển sang relay công cộng. Nếu địa chỉ VM đổi, cập nhật YAML nhúng, các test kỳ vọng địa chỉ và tài liệu liên quan, build rồi phân phối cùng bản mới cho hai đầu.
+Cả bốn dùng TCP điều khiển `19009`, dữ liệu `19010`, phần mềm tương thích và cùng mật khẩu server qua `CROC_PASS`. Client thông thường nhập mật khẩu ẩn một lần cho cả bốn relay. Hai đầu phải dùng cùng cấu hình có thứ tự, nên cần phân phối cùng binary mới cho cả hai.
+
+A hoặc B hỏng thì cả hai client bỏ cặp primary và chuyển sang C+D, xác thực lại rồi chỉ yêu cầu chunk chưa được xác minh. Nếu backup cũng hỏng, chương trình báo hết cặp, không chuyển relay công cộng. Tiến độ chỉ được giữ trong phiên client đang chạy, không phục hồi sau khi tắt client.
+
+C/D mới được tạo VM, chưa xác minh dịch vụ độc lập. Trước thử cloud, người vận hành kiểm tra theo [checklist](MANUAL_ACCEPTANCE.md). Không thay đổi hay khởi động lại dịch vụ A/B đang hoạt động để cài bản client này.
 
 ## Khi cần YAML riêng
 
@@ -96,7 +103,7 @@ Relay server giữ lệnh cũ, mật khẩu từ `CROC_PASS`. Ví dụ cho phát
 |---|---|
 | `relay password required` | Dùng terminal tương tác hoặc credential môi trường cho tác vụ tự động |
 | `relay password input canceled or closed` | Nhập bị hủy/EOF; chạy lại, kiểm tra terminal đã khôi phục |
-| `no unused multirelay pair remains` | Kiểm tra cả hai relay, IP, cổng, firewall và mật khẩu; cặp nhúng không có backup |
+| `no unused multirelay pair remains` | Kiểm tra cả bốn relay, IP, cổng, firewall, mật khẩu; cả hai cặp đã hết hoặc không kết nối được |
 | `authenticated ... mismatch` | Đồng bộ executable/YAML, thứ tự cặp và phiên bản giao thức |
 | File nhỏ bị từ chối | Dùng file trên 32.768 byte; file rỗng là trường hợp riêng |
 | File nhận còn dở | Không coi là thành công; resume tự động chỉ giữ trong cùng tiến trình |

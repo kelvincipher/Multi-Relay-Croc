@@ -68,7 +68,7 @@ def main():
                         time.sleep(0.03)
             source = root / "payload.bin"
             block = bytes((i * 31) % 251 for i in range(32768))
-            source.write_bytes(block * (256 if args.kill else 8) + b"tail")
+            source.write_bytes(block * 256 + b"tail")
             output = root / "received"
             output.mkdir()
             sender_log = open(root / "sender.log", "wb")

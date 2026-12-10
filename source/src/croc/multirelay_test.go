@@ -385,7 +385,7 @@ func TestMultiRelayIntegrationFailoverResume(t *testing.T) {
 					mu.Unlock()
 				}
 			}
-			_, sendErr, receiveErr := mrRun(t, sender, receiver, int(96*multiRelayChunk+21))
+			_, sendErr, receiveErr := mrRun(t, sender, receiver, int(256*multiRelayChunk+21))
 			if sendErr != nil || receiveErr != nil {
 				t.Fatal(sendErr, receiveErr)
 			}

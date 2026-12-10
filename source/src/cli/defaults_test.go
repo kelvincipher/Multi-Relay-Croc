@@ -91,10 +91,15 @@ func TestMultiRelayDefaultSelection(t *testing.T) {
 					if options.MultiRelayConfig != "" || options.RelayAddress != "34.1.199.227:19009" || options.RelayAddress6 != "" || options.PublicRelay || !options.DisableLocal || options.RelayPassword != models.DEFAULT_PASSPHRASE {
 						t.Fatal("built-in mode did not suppress legacy discovery")
 					}
-					for _, relay := range options.MultiRelayPool.Pairs[0].Relays {
-						value, err := relay.Password("")
-						if err != nil || value != "prompt-test-credential" {
-							t.Fatal("not shared")
+					if len(options.MultiRelayPool.Pairs) != 2 || options.MultiRelayPool.Pairs[0].ID != "primary" || options.MultiRelayPool.Pairs[1].ID != "backup" {
+						t.Fatal("incorrect built-in pair order")
+					}
+					for _, pair := range options.MultiRelayPool.Pairs {
+						for _, relay := range pair.Relays {
+							value, err := relay.Password("")
+							if err != nil || value != "prompt-test-credential" {
+								t.Fatal("not shared")
+							}
 						}
 					}
 					serialized, err := json.Marshal(options)

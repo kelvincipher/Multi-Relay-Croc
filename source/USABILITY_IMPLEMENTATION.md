@@ -67,4 +67,4 @@ Danh sách thay đổi cũ ở [changed-files.txt](docs/usability/changed-files.
 
 Không chạy Windows/Wine, Docker hoặc transfer cloud có xác thực trong đợt ghi lại này; không sửa VM, firewall, DNS, systemd hay địa chỉ cloud. Kết quả Linux–Windows/Windows–Windows do chủ dự án báo ở thời điểm đó thuộc bản trước. Các lần kiểm tra sau được tách trong [TESTING.md](TESTING.md).
 
-Cặp nhúng chỉ có primary, không có backup cloud. File 1–32.768 byte và symlink vẫn bị từ chối; file rỗng được hỗ trợ. Chunk đã xác minh nằm trong RAM, không phục hồi sau khi tắt client.
+Ở mốc lịch sử của tài liệu này, cặp nhúng chỉ có primary. Cấu hình hiện tại đã thêm backup C+D; xem `SETUP_GUIDE.md` và `CLOUD_BACKUP_IMPLEMENTATION.md`. File 1–32.768 byte và symlink vẫn bị từ chối; file rỗng được hỗ trợ. Chunk đã xác minh nằm trong RAM, không phục hồi sau khi tắt client.
