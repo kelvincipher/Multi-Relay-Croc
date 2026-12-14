@@ -1,5 +1,7 @@
 # Thêm cặp cloud dự phòng C+D
 
+Đây là hồ sơ lịch sử của lần thêm cặp backup, không phải trạng thái triển khai hiện tại. Hướng dẫn đang áp dụng nằm ở [SETUP_GUIDE.md](SETUP_GUIDE.md), cách kiểm tra ở [TESTING.md](TESTING.md).
+
 Ngày kiểm tra: 10/12/2026. Base mới nhất đã clone: `1a9818ae4f0513a97c9ae97b419259e61dc42805` (main). Không push, không thay đổi dịch vụ/password hay tài nguyên Google Cloud.
 
 ## Thay đổi
@@ -80,6 +82,6 @@ ZIP mã nguồn chứa các đường dẫn sau (chép vào đúng thư mục re
 
 Hai executable được bàn giao riêng: `bin/release/croc`, `bin/release/croc.exe`. ZIP không chứa binary, credential, cache hay toàn bộ repo.
 
-## Nghiệm thu còn lại
+## Nghiệm thu còn lại tại mốc kiểm tra
 
 Thực hiện [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md): xác minh C/D và read-only kiểm tra B; kiểm tra đủ bốn endpoint TCP; truyền file >=8 MiB; khi được cho phép thử mất kết nối A/B từ client, quan sát chuyển C+D và hash khớp; thử hết hai cặp; chạy native Windows và kiểm tra prompt. Không restart/redeploy A/B đang hoạt động. Trạng thái resume chỉ giữ trong tiến trình còn sống, không có checkpoint sau khi thoát. Kiểm thử local không xác nhận hạ tầng hay failover Google Cloud.

@@ -28,7 +28,7 @@ Cả bốn dùng TCP điều khiển `19009`, dữ liệu `19010`, phần mềm 
 
 A hoặc B hỏng thì cả hai client bỏ cặp primary và chuyển sang C+D, xác thực lại rồi chỉ yêu cầu chunk chưa được xác minh. Nếu backup cũng hỏng, chương trình báo hết cặp, không chuyển relay công cộng. Tiến độ chỉ được giữ trong phiên client đang chạy, không phục hồi sau khi tắt client.
 
-C/D mới được tạo VM, chưa xác minh dịch vụ độc lập. Trước thử cloud, người vận hành kiểm tra theo [checklist](MANUAL_ACCEPTANCE.md). Không thay đổi hay khởi động lại dịch vụ A/B đang hoạt động để cài bản client này.
+Cả bốn relay chạy bằng dịch vụ systemd thường trực. Kiểm tra trạng thái service, listener và kết nối TCP theo [checklist](MANUAL_ACCEPTANCE.md). Cập nhật client để dùng cấu hình nhúng không đòi hỏi cài lại dịch vụ relay tương thích đang hoạt động.
 
 ## Khi cần YAML riêng
 

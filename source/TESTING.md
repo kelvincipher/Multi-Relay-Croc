@@ -34,7 +34,7 @@ python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill a
 python3 scripts/multirelay/demo.py --binary ./croc-multirelay --kill b
 ```
 
-Script tự tạo/dọn bốn relay và hai client. Cả ba ca truyền 8.388.612 byte, kiểm tra đổi cặp ở cả hai client và so sánh SHA-256. Để demo Windows/cloud thật, dùng [hướng dẫn kiểm tra thủ công](MANUAL_ACCEPTANCE.md).
+Script tự tạo/dọn bốn relay và hai client. Cả ba ca truyền 8.388.612 byte và so sánh SHA-256; hai ca ngắt còn kiểm tra cả hai client chuyển sang cặp backup. Để demo Windows/cloud thật, dùng [hướng dẫn kiểm tra thủ công](MANUAL_ACCEPTANCE.md).
 
 ## Kiểm thử hồi quy
 
@@ -44,9 +44,11 @@ go test -tags croc_no_tailcat ./... -skip '^(TestStoreCommandUploads|TestLocalIP
 
 Bốn tên loại trừ là các lỗi môi trường đã được hồ sơ cũ đối chiếu trên baseline: stored upload trả `upstream failure`, xác định local IP không thành công, hoặc netlink không được cấp quyền. Không sửa/xóa test để che lỗi. Lệnh có loại trừ không đồng nghĩa toàn bộ `go test ./...` đều đạt.
 
-## Cập nhật cặp backup C+D
+## Kiểm thử với hai cặp relay
 
-Cấu hình nhúng hiện có chính xác hai cặp primary A+B rồi backup C+D. Test builtin kiểm tra cả bốn địa chỉ/cổng, thứ tự cặp và lane, fingerprint, trùng ID/endpoint và cấu hình custom một cặp. Test pool trong RAM thay địa chỉ cả bốn relay bằng loopback, không thử kết nối VM cloud. Integration failover A và B truyền hơn 8 MiB, kiểm tra SHA-256 và chunk đã xác minh không bị gửi lại. Kết quả lượt hiện tại, lệnh chạy và giới hạn nằm ở [CLOUD_BACKUP_IMPLEMENTATION.md](CLOUD_BACKUP_IMPLEMENTATION.md). Checklist cloud ở [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md).
+Cấu hình nhúng hiện có chính xác hai cặp primary A+B rồi backup C+D. Test builtin kiểm tra cả bốn địa chỉ/cổng, thứ tự cặp và lane, fingerprint, trùng ID/endpoint và cấu hình custom một cặp. Test pool trong RAM thay địa chỉ cả bốn relay bằng loopback, không thử kết nối VM cloud. Integration failover A và B truyền hơn 8 MiB, kiểm tra SHA-256 và chunk đã xác minh không bị gửi lại.
+
+Để thử cloud, truyền bằng A+B trước, dừng A khi đang truyền để kiểm tra chuyển C+D; khôi phục A rồi bắt đầu phiên mới và lặp lại với B. Hai client phải báo `Multi-Relay: reconnecting with unused pair backup`, hoàn tất và cho SHA-256 hai đầu khớp. Các bước kiểm tra systemd, khôi phục dịch vụ và thử hết cặp nằm ở [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md).
 
 ## Đọc kết quả theo đúng mốc
 
@@ -58,4 +60,4 @@ Cấu hình nhúng hiện có chính xác hai cặp primary A+B rồi backup C+D
 
 Mốc remote cuối được ghi trong gói `Croc_Remote_Verification.zip` đã bàn giao riêng, không phải log có sẵn trong checkout. Không suy ra đã kiểm tra lại mọi commit sau đó chỉ từ các kết quả này. Ba test tự skip ở mốc đó là `TestProtectedInstallation`, `TestEmbeddedClientContainsNativeWorkersAndSSHWasm`, `TestGetFilesInfoSkipsDirectoryJunctions`.
 
-Windows mới được build chéo trong lượt remote, chưa chạy native; không thực hiện lại truyền cloud hoặc Docker Compose. Chủ dự án báo đã truyền Linux/Windows qua cloud. Các quan sát đó khác với kiểm thử tự động local. Chưa có stress test dài hạn, benchmark TiB hoặc kiểm toán bảo mật độc lập.
+Trong lượt remote nói trên, Windows chỉ được build chéo; không chạy native, truyền cloud hoặc Docker Compose. Hồ sơ thêm backup và kết quả local riêng ở [CLOUD_BACKUP_IMPLEMENTATION.md](CLOUD_BACKUP_IMPLEMENTATION.md). Chủ dự án đã xác nhận truyền cloud qua A+B, failover sang C+D khi dừng riêng A hoặc B, cùng truyền Linux → Windows và Windows → Windows. Đây là kết quả thử thủ công, tách biệt với bộ tự động local; chưa có kết quả stress test dài hạn, benchmark TiB hoặc kiểm toán bảo mật độc lập.

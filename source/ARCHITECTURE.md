@@ -2,11 +2,11 @@
 
 ## Ý tưởng chính
 
-Mỗi lần thử dùng một cặp relay độc lập. A chuyển chunk chẵn, B chuyển chunk lẻ. Máy nhận ghi từng chunk vào đúng vị trí, nên dữ liệu có thể đến khác thứ tự. Mã hóa và xác thực dùng lại Croc; phần mới quản lý hai luồng, cấu hình và việc chuyển cặp.
+Mỗi lần thử dùng một cặp gồm hai relay độc lập. Cấu hình nhúng chọn A+B (primary) trước C+D (backup): A hoặc C chuyển chunk chẵn, B hoặc D chuyển chunk lẻ, tùy cặp đang dùng. Máy nhận ghi từng chunk vào đúng vị trí, nên dữ liệu có thể đến khác thứ tự. Mã hóa và xác thực dùng lại Croc; phần mới quản lý hai luồng, cấu hình và việc chuyển cặp.
 
 | Thành phần | Trách nhiệm |
 |---|---|
-| `src/cli/multirelay.go` | Chọn cấu hình trước khi tìm relay công cộng; hỏi mật khẩu cho cặp nhúng |
+| `src/cli/multirelay.go` | Chọn cấu hình trước khi tìm relay công cộng; hỏi mật khẩu chung cho các cặp nhúng |
 | `src/multirelay/config.go` | Đọc YAML, kiểm tra cặp không trùng, tạo dấu vân tay và kiểm tra đồng thuận |
 | `src/multirelay/defaults.go`, `defaults.yaml` | Nhúng cấu hình công khai và gắn mật khẩu chỉ trong RAM |
 | `src/croc/croc.go` | Tích hợp với luồng gửi/nhận, nén, mã hóa và hàng đợi hiện có |
@@ -57,11 +57,11 @@ Máy nhận xác thực GCM, rồi kiểm tra nhận diện file, offset, độ 
 
 Kênh điều khiển sau PAKE có thêm lớp AES-GCM bằng hàm `crypt.Encrypt` sẵn có. Phần được bảo vệ gồm hướng gửi, bộ đếm `uint64` tăng dần và khung điều khiển cũ. Sai hướng, số thứ tự hoặc thẻ xác thực đều bị từ chối. Mỗi lần mã hóa tạo nonce ngẫu nhiên; mỗi lần đổi cặp tạo phiên PAKE và khóa mới.
 
-Relay B xác thực bằng mật khẩu của chính nó, không dùng capability do A cấp. Mã phòng cho lần thử được suy ra có phân tách miền từ phòng ban đầu và chỉ số lần thử. Mã phòng giúp hai đầu tìm nhau; PAKE cùng bản đồng thuận mã hóa mới quyết định phiên hợp lệ.
+Mỗi relay dữ liệu xác thực riêng bằng mật khẩu relay, không dùng capability của relay khác; B không dùng capability do A cấp, D không dùng capability do C cấp. Mã phòng cho lần thử được suy ra có phân tách miền từ phòng ban đầu và chỉ số lần thử. Mã phòng giúp hai đầu tìm nhau; PAKE cùng bản đồng thuận mã hóa mới quyết định phiên hợp lệ.
 
 ## Chuyển cặp và giữ tiến độ
 
-`multiRelayTransfer()` duyệt các cặp theo thứ tự. Khi gặp lỗi mạng có thể thử lại, client đóng cả cặp, hủy lần thử và chờ worker cũ kết thúc. Cặp đã dùng không xuất hiện lại trong phiên truyền.
+`multiRelayTransfer()` duyệt các cặp theo thứ tự. Khi gặp lỗi mạng có thể thử lại, client đóng cả cặp, hủy lần thử và chờ worker cũ kết thúc. Với cấu hình nhúng, lỗi A hoặc B làm cả hai client chuyển sang C+D, không thay riêng một relay. Cặp đã dùng không xuất hiện lại trong phiên truyền; A/B được khôi phục cũng không khiến phiên đang dùng backup quay về primary.
 
 Máy nhận chỉ đánh dấu chunk hợp lệ sau khi xác thực và `WriteAt` ghi đủ. Trước khi yêu cầu dữ liệu qua cặp mới, `missing()` đọc lại các chunk đã giữ và đối chiếu hash. Vùng thiếu hoặc bị thay đổi được yêu cầu lại; vùng toàn byte zero hợp lệ vẫn được giữ đúng.
 

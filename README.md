@@ -1,10 +1,10 @@
 # Multi-Relay Croc
 
-Multi-Relay Croc mở rộng [Croc](https://github.com/schollz/croc) để truyền dữ liệu đã mã hóa qua **hai máy chủ relay độc lập**. Mục tiêu là hạn chế lượng bản mã mà kẻ tấn công thu được khi chiếm quyền một relay. Dự án giữ cơ chế xác thực và mã hóa đầu cuối của Croc.
+Multi-Relay Croc mở rộng [Croc](https://github.com/schollz/croc) để truyền dữ liệu đã mã hóa qua **hai máy chủ relay độc lập trong mỗi cặp**. Mục tiêu là hạn chế lượng bản mã mà kẻ tấn công thu được khi chiếm quyền một relay. Dự án giữ cơ chế xác thực và mã hóa đầu cuối của Croc.
 
 ## Cách hoạt động
 
-Mỗi file được chia thành các khối 32 KiB (chunk). Khối chẵn đi qua relay A, khối lẻ qua relay B; hai luồng chạy đồng thời. Máy nhận ghép dữ liệu theo vị trí và kiểm tra SHA-256 toàn file trước khi báo thành công.
+Mỗi file được chia thành các khối 32 KiB (chunk). Khối chẵn đi qua relay đầu, khối lẻ qua relay thứ hai của cặp đang dùng; hai luồng chạy đồng thời. Máy nhận ghép dữ liệu theo vị trí và kiểm tra SHA-256 toàn file trước khi báo thành công.
 
 Nếu một relay lỗi, hai bên đóng cả cặp và chuyển sang **cặp dự phòng chưa dùng**. Máy nhận kiểm tra lại các khối đã nhận hợp lệ, rồi chỉ yêu cầu phần còn thiếu. Hai bên phải xác thực và thống nhất cấu hình, cặp relay cùng lần thử trước khi gửi dữ liệu. Nếu hết cặp, chương trình báo lỗi; không tự chuyển sang một relay hoặc truyền trực tiếp.
 
@@ -30,7 +30,7 @@ Hai cặp được nhúng theo thứ tự **primary A+B → backup C+D**:
 | C (backup, chẵn, Singapore) | `34.1.201.36` | 19009 | 19010 |
 | D (backup, lẻ, Tokyo) | `35.213.106.112` | 19009 | 19010 |
 
-Cả bốn relay cần phần mềm tương thích, cùng mật khẩu truy cập và mở hai cổng TCP. C/D đã có VM nhưng dịch vụ chưa được xác minh độc lập; cấu hình mới không chứng minh failover cloud đã chạy thành công. Hai client phải dùng cùng danh sách cặp có thứ tự. Tiến độ chỉ được giữ khi client còn chạy, không có checkpoint sau khi thoát. Địa chỉ chính thức trong mã nguồn nằm ở [defaults.yaml](source/src/multirelay/defaults.yaml).
+Cả bốn relay chạy bằng dịch vụ systemd, cần phần mềm tương thích, cùng mật khẩu truy cập và mở hai cổng TCP. Hai client phải dùng cùng danh sách cặp có thứ tự. Tiến độ chỉ được giữ khi client còn chạy, không có checkpoint sau khi thoát. Địa chỉ chính thức trong mã nguồn nằm ở [defaults.yaml](source/src/multirelay/defaults.yaml).
 
 ## Cấu hình riêng
 
